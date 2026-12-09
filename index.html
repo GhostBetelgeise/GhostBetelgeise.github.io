@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Владислав Ильин — SOC / Red & Blue</title>
+<meta name="description" content="Аналитик SOC. Мониторинг, расследование инцидентов, detection engineering, OSINT и основы пентеста.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+
+<header class="top">
+  <h1>Владислав Ильин</h1>
+  <p>Аналитик SOC · Detection Engineering · Red & Blue</p>
+</header>
+
+<main class="split">
+  <section class="side red" aria-labelledby="red-title">
+    <div class="pill-label">RED PILL</div>
+    <h2 id="red-title">Атака</h2>
+    <p class="lead">Смотрю на инфраструктуру глазами нарушителя.</p>
+    <h3>Навыки</h3>
+    <ul class="tags">
+      <li>OSINT</li><li>Пентест веб-приложений</li><li>Nmap</li>
+      <li>Responder</li><li>netdiscover</li><li>Wireshark</li>
+      <li>Bash</li><li>Python</li>
+    </ul>
+    <h3>Проекты</h3>
+    <ul class="projects">
+      <li><b>Аудит корпоративной ЛВС</b> — инвентаризация сегментов, анализ L2/L3, модель внутреннего нарушителя.</li>
+      <li><b>[Заглушка]</b> — OSINT-проект или CTF-райтап.</li>
+    </ul>
+  </section>
+
+  <div class="center" aria-hidden="true">
+    <div class="hand hand-left"><span>рука Морфеуса<br>красная таблетка</span></div>
+    <div class="hand hand-right"><span>рука Морфеуса<br>синяя таблетка</span></div>
+  </div>
+
+  <section class="side blue" aria-labelledby="blue-title">
+    <div class="pill-label">BLUE PILL</div>
+    <h2 id="blue-title">Защита</h2>
+    <p class="lead">Нахожу атаку в журналах и закрываю повторение.</p>
+    <h3>Навыки</h3>
+    <ul class="tags">
+      <li>SOC-мониторинг</li><li>DFIR</li><li>Detection engineering</li>
+      <li>Wazuh</li><li>Журналы Windows / Linux</li><li>DLP (InfoWatch)</li>
+      <li>Kaspersky Security Center</li><li>Плейбуки реагирования</li>
+    </ul>
+    <h3>Проекты</h3>
+    <ul class="projects">
+      <li><b>Cyber Digest</b> — ежедневный дайджест новостей ИБ на Python и LLM. <a href="https://ghostbetelgeise.github.io/cyber-digest/">Открыть</a></li>
+      <li><b>[Заглушка]</b> — правила детектирования или лаборатория Wazuh.</li>
+    </ul>
+  </section>
+</main>
+
+<section class="digest" id="digest">
+  <h2>Сегодня в ИБ</h2>
+  <ul id="digest-list"></ul>
+  <a href="https://ghostbetelgeise.github.io/cyber-digest/">Весь дайджест и архив</a>
+</section>
+
+<footer>
+  <a href="https://t.me/Ilin_sec">Telegram</a>
+  <a href="mailto:ilin.sec@yandex.ru">Почта</a>
+  <a href="https://github.com/GhostBetelgeise">GitHub</a>
+</footer>
+<script src="script.js"></script>
+</body>
+</html>
