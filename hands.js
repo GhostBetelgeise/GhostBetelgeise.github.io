@@ -23,6 +23,10 @@
     ];
     const THUMB = [130, 64, 20, 64, 6, 11];
 
+    // Пилюля и «стол» под рукой
+    const PILL = { x: 90, y: 252, half: 18, r: 13, tilt: 12 };
+    const TABLE = { x: 90, y: 276, rx: 54, ry: 5 };
+
     const mask = document.createElement("canvas");
     mask.width = HW;
     mask.height = HH;
@@ -52,6 +56,9 @@
       mctx.fillStyle = "#000";
       mctx.fillRect(0, 0, HW, HH);
       if (mirror) { mctx.translate(HW, 0); mctx.scale(-1, 1); }
+      // переворот по вертикали: рука свисает сверху
+      mctx.translate(0, HH);
+      mctx.scale(1, -1);
 
       const g = mctx.createLinearGradient(0, 170, 0, HH);
       g.addColorStop(0, "#fff");
@@ -128,40 +135,53 @@
       c.textAlign = "center";
       c.textBaseline = "middle";
 
-      const pillOn = h.e > 0.6;
-      const pillAlpha = clamp((h.e - 0.6) / 0.4, 0, 1);
-      const pillY = 196 + Math.sin(t * 0.003) * 3;
-      const cos = Math.cos(35 * Math.PI / 180);
-      const sin = Math.sin(35 * Math.PI / 180);
+      const pillAlpha = 0.3 + 0.7 * h.e;
+      const pulse = Math.sin(t * 0.004) * 6;
+      const tilt = PILL.tilt * Math.PI / 180;
+      const cos = Math.cos(tilt), sin = Math.sin(tilt);
 
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
           const i = r * COLS + col;
+          const x = col * CELL + CELL / 2;
+          const y = r * CELL + CELL / 2;
+
+          // пилюля
+          const ux = h.mirror ? HW - x : x;
+          const dx = ux - PILL.x, dy = y - PILL.y;
+          const lx = dx * cos - dy * sin;
+          const ly = dx * sin + dy * cos;
+          const px = clamp(lx, -PILL.half, PILL.half);
+          if (Math.hypot(lx - px, ly) <= PILL.r) {
+            if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+            c.globalAlpha = pillAlpha;
+            c.fillStyle = lx > 0
+              ? "hsl(" + h.hue + ",90%," + (58 + pulse * h.e) + "%)"
+              : "hsl(" + h.hue + ",45%,34%)";
+            c.fillText(lx > 0 ? "▓" : GLYPHS[h.ch[i]], x, y);
+            c.globalAlpha = 1;
+            continue;
+          }
+
+          // «стол» под пилюлей
+          const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
+          if (tx * tx + ty * ty <= 1) {
+            if (h.noise[i] < 0.7) {
+              c.fillStyle = "hsl(" + h.hue + ",30%," + (16 + 8 * (1 - Math.abs(tx))) + "%)";
+              c.fillText(h.noise[i] < 0.35 ? "·" : "-", x, y);
+            }
+            continue;
+          }
+
+          // рука
           const lum = h.lum[i];
           if (lum < 0.02) continue;
           if (lum < 0.97 && h.noise[i] > lum) continue;
 
-          const x = col * CELL + CELL / 2;
-          const y = r * CELL + CELL / 2;
-          const d = Math.hypot(x - 90, y - 215);
+          const d = Math.hypot(x - 90, y - 85);
           const f = clamp((d - 40) / 75, 0, 1);
 
           if (Math.random() < 0.05 + 0.12 * f) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
-
-          if (pillOn) {
-            const ux = h.mirror ? HW - x : x;
-            const dx = ux - 90, dy = y - pillY;
-            const lx = dx * cos - dy * sin;
-            const ly = dx * sin + dy * cos;
-            const px = clamp(lx, -12, 12);
-            if (Math.hypot(lx - px, ly) <= 10) {
-              c.globalAlpha = pillAlpha;
-              c.fillStyle = lx > 0 ? "hsl(" + h.hue + ",90%,62%)" : "hsl(" + h.hue + ",45%,34%)";
-              c.fillText(lx > 0 ? "▓" : GLYPHS[h.ch[i]], x, y);
-              c.globalAlpha = 1;
-              continue;
-            }
-          }
 
           const wave = (Math.sin(t * 0.004 - d * 0.07) + 1) / 2;
           let s = 12 + 68 * f;
