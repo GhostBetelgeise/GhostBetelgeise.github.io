@@ -36,6 +36,7 @@
       "— правила детектирования или лаборатория Wazuh.": "— detection rules or a Wazuh lab.",
       "Сегодня в ИБ": "Today in infosec",
       "Весь дайджест и архив": "Full digest and archive",
+      "Контакты": "Contact",
       "red pill · нажми": "red pill · press",
       "blue pill · нажми": "blue pill · press",
       "red pill · выбрана": "red pill · selected",
@@ -54,39 +55,42 @@
       return t ? m[1] + t + m[3] : s;
     }
 
+    /* ---------- Блок «Контакты» (лилию рисует третий блок кода ниже) ---------- */
+    const contact = document.createElement("section");
+    contact.className = "contact";
+    contact.id = "contact";
+    contact.setAttribute("aria-labelledby", "contact-title");
+    contact.innerHTML =
+      '<h2 id="contact-title">Контакты</h2>' +
+      '<div class="lily" id="lily" role="button" tabindex="0" aria-expanded="false" aria-controls="contact-list">' +
+        '<canvas></canvas><span class="lily-hint" id="lily-hint"></span>' +
+      '</div>' +
+      '<ul class="contact-list" id="contact-list">' +
+        '<li><span class="ck">telegram</span><a class="cv" href="https://t.me/Ilin_sec" target="_blank" rel="noopener" data-t="@Ilin_sec">@Ilin_sec</a></li>' +
+        '<li><span class="ck">email</span><a class="cv" href="mailto:ilin.sec@yandex.ru" data-t="ilin.sec@yandex.ru">ilin.sec@yandex.ru</a><button type="button" class="ck-copy" id="copy-mail"></button></li>' +
+        '<li><span class="ck">github</span><a class="cv" href="https://github.com/GhostBetelgeise" target="_blank" rel="noopener" data-t="GhostBetelgeise">GhostBetelgeise</a></li>' +
+      '</ul>';
+    const digestEl = document.getElementById("digest");
+    (digestEl || document.querySelector(".split") || document.body).after(contact);
+
     /* ---------- Нижняя панель: контакты слева, звук и язык справа ---------- */
-    const LINKS = [
-      { href: "https://t.me/Ilin_sec", short: "TG", long: { ru: "TELEGRAM", en: "TELEGRAM" }, ext: true },
-      { href: "mailto:ilin.sec@yandex.ru", short: "MAIL", long: { ru: "ПОЧТА", en: "EMAIL" }, ext: false },
-      { href: "https://github.com/GhostBetelgeise", short: "GH", long: { ru: "GITHUB", en: "GITHUB" }, ext: true },
-    ];
     const bar = document.createElement("div");
     bar.className = "bar";
-    const links = document.createElement("nav");
-    links.className = "bar-links";
-    links.setAttribute("aria-label", "Contacts");
-    LINKS.forEach(function (l) {
-      const a = document.createElement("a");
-      a.className = "bar-btn bar-link";
-      a.href = l.href;
-      if (l.ext) { a.target = "_blank"; a.rel = "noopener"; }
-      a.innerHTML = '<span class="bs">' + l.short + '</span><span class="bl"></span>';
-      l.el = a;
-      links.appendChild(a);
-    });
+    const contactBtn = document.createElement("button");
+    contactBtn.type = "button";
+    contactBtn.className = "bar-btn bar-contact";
+    contactBtn.id = "bar-contact";
+    contactBtn.innerHTML = '<span class="ico">✿</span><span class="bar-contact-t"></span>';
     const ctl = document.createElement("div");
     ctl.className = "bar-ctl";
     ctl.id = "bar-ctl";
-    bar.appendChild(links);
+    bar.appendChild(contactBtn);
     bar.appendChild(ctl);
     document.body.appendChild(bar);
 
-    function updateLinks() {
-      LINKS.forEach(function (l) {
-        const t = l.long[lang];
-        l.el.querySelector(".bl").textContent = t;
-        l.el.title = t;
-      });
+    function updateBar() {
+      contactBtn.querySelector(".bar-contact-t").textContent = lang === "ru" ? "КОНТАКТЫ" : "CONTACT";
+      contactBtn.title = lang === "ru" ? "Показать контакты" : "Show contact details";
     }
 
     const encNodes = new Set();
@@ -101,7 +105,7 @@
         if (!p) continue;
         if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName)) continue;
         if (encNodes.has(n)) continue;
-        if (p.closest(".bar,.term")) continue;
+        if (p.closest(".bar,.term,.contact-list,.lily-hint")) continue;
         if (n.__src === undefined) {
           if (!/\S/.test(n.nodeValue)) continue;
           n.__src = n.nodeValue;
@@ -256,11 +260,11 @@
       applyLang();
       refreshEnc();
       resetTerm();
-      updateLinks();
+      updateBar();
       window.dispatchEvent(new CustomEvent("langchange", { detail: l }));
     };
 
-    updateLinks();
+    updateBar();
     applyLang();
     refreshEnc();
 
@@ -303,60 +307,110 @@
 
 
 /* ==========================================================
-   Звук: кнопки ЗВУК / ФОН / язык в нижней панели.
+   Звук: одна кнопка с эквалайзером и панель настроек.
    Отдельный блок, чтобы его ошибка не ломала остальной сайт.
    ========================================================== */
 (function () {
   var ctl = document.getElementById("bar-ctl");
   if (!ctl) return;
+  var bar = ctl.parentNode;
 
   var ls = function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
   var save = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var sfxOn = ls("sfx", "1") === "1";
   var ambOn = ls("amb", "0") === "1";
+  var vol = parseInt(ls("vol", "80"), 10);
+  if (isNaN(vol) || vol < 0 || vol > 100) vol = 80;
   var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var getLang = function () { return window.getLang ? window.getLang() : "ru"; };
 
-  var ac = null, bus = null, amb = null, servo = null;
+  var ac = null, bus = null, master = null, amb = null, servo = null;
 
-  /* ---------- Кнопки (создаются первыми, чтобы были видны всегда) ---------- */
   var L = {
-    ru: { sfx: "ЗВУК", amb: "ФОН", sfxA: "Звук интерфейса", ambA: "Фоновый звук", langA: "Сменить язык" },
-    en: { sfx: "SOUND", amb: "AMBIENT", sfxA: "Interface sound", ambA: "Background sound", langA: "Switch language" }
+    ru: { title: "ЗВУК", ui: "Интерфейс", amb: "Фон", vol: "Громкость", on: "ВКЛ", off: "ВЫКЛ", btn: "Настройки звука", langA: "Сменить язык" },
+    en: { title: "SOUND", ui: "Interface", amb: "Ambient", vol: "Volume", on: "ON", off: "OFF", btn: "Sound settings", langA: "Switch language" }
   };
 
-  function mk(cls) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "bar-btn " + cls;
-    return b;
-  }
-  var bSfx = mk("bar-sfx"), bAmb = mk("bar-amb"), bLang = mk("bar-lang");
-  bLang.innerHTML = '<b data-l="ru">RU</b><i>·</i><b data-l="en">EN</b>';
-  ctl.appendChild(bSfx);
-  ctl.appendChild(bAmb);
-  ctl.appendChild(bLang);
+  /* ---------- Элементы ---------- */
+  var SVG = '<svg class="snd-ico" viewBox="0 0 16 16" aria-hidden="true">' +
+    '<path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/>' +
+    '<path class="w" d="M11.2 5.4a3.6 3.6 0 0 1 0 5.2M12.9 3.6a6 6 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<path class="x" d="M11.4 5.8l3.6 4.4m0-4.4l-3.6 4.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>' +
+    '</svg>';
 
-  function label(btn, text) { btn.innerHTML = '<span class="bar-dot"></span>' + text; }
+  var sndBtn = document.createElement("button");
+  sndBtn.type = "button";
+  sndBtn.className = "bar-btn snd-btn";
+  sndBtn.setAttribute("aria-controls", "snd-panel");
+  sndBtn.setAttribute("aria-expanded", "false");
+  sndBtn.innerHTML = SVG + '<span class="eq" aria-hidden="true">▁▁▁▁</span>';
+  var eqEl = sndBtn.querySelector(".eq");
+
+  var bLang = document.createElement("button");
+  bLang.type = "button";
+  bLang.className = "bar-btn bar-lang";
+  bLang.innerHTML = '<b data-l="ru">RU</b><i>·</i><b data-l="en">EN</b>';
+
+  var panel = document.createElement("div");
+  panel.className = "snd-panel";
+  panel.id = "snd-panel";
+  panel.setAttribute("role", "group");
+  panel.innerHTML =
+    '<div class="snd-title"></div>' +
+    '<div class="snd-row"><span class="snd-l" data-k="ui"></span><button type="button" class="snd-t" data-k="ui"></button></div>' +
+    '<div class="snd-row"><span class="snd-l" data-k="amb"></span><button type="button" class="snd-t" data-k="amb"></button></div>' +
+    '<div class="snd-row snd-vol"><span class="snd-l" data-k="vol"></span>' +
+    '<input type="range" class="snd-range" min="0" max="100" step="1">' +
+    '<output class="snd-pct"></output></div>';
+
+  ctl.appendChild(sndBtn);
+  ctl.appendChild(bLang);
+  bar.appendChild(panel);
+
+  var tUi = panel.querySelector('.snd-t[data-k="ui"]');
+  var tAmb = panel.querySelector('.snd-t[data-k="amb"]');
+  var range = panel.querySelector(".snd-range");
+  var pct = panel.querySelector(".snd-pct");
 
   function paint() {
     var lg = getLang(), t = L[lg];
-    label(bSfx, t.sfx);
-    label(bAmb, t.amb);
-    bSfx.dataset.on = sfxOn ? "1" : "0";
-    bAmb.dataset.on = ambOn ? "1" : "0";
-    bSfx.title = t.sfxA; bSfx.setAttribute("aria-label", t.sfxA);
-    bAmb.title = t.ambA; bAmb.setAttribute("aria-label", t.ambA);
-    bLang.title = t.langA; bLang.setAttribute("aria-label", t.langA);
-    bSfx.setAttribute("aria-pressed", sfxOn ? "true" : "false");
-    bAmb.setAttribute("aria-pressed", ambOn ? "true" : "false");
+    panel.querySelector(".snd-title").textContent = t.title;
+    panel.querySelector('.snd-l[data-k="ui"]').textContent = t.ui;
+    panel.querySelector('.snd-l[data-k="amb"]').textContent = t.amb;
+    panel.querySelector('.snd-l[data-k="vol"]').textContent = t.vol;
+
+    tUi.textContent = sfxOn ? t.on : t.off;
+    tUi.dataset.on = sfxOn ? "1" : "0";
+    tUi.setAttribute("aria-pressed", sfxOn ? "true" : "false");
+    tUi.setAttribute("aria-label", t.ui + ": " + (sfxOn ? t.on : t.off));
+    tAmb.textContent = ambOn ? t.on : t.off;
+    tAmb.dataset.on = ambOn ? "1" : "0";
+    tAmb.setAttribute("aria-pressed", ambOn ? "true" : "false");
+    tAmb.setAttribute("aria-label", t.amb + ": " + (ambOn ? t.on : t.off));
+
+    range.value = vol;
+    range.setAttribute("aria-label", t.vol);
+    pct.textContent = vol + "%";
+
+    sndBtn.dataset.on = (sfxOn || ambOn) ? "1" : "0";
+    sndBtn.title = t.btn;
+    sndBtn.setAttribute("aria-label", t.btn);
+    bLang.title = t.langA;
+    bLang.setAttribute("aria-label", t.langA);
     Array.prototype.forEach.call(bLang.querySelectorAll("b"), function (b) {
       b.classList.toggle("on", b.dataset.l === lg);
     });
   }
   paint();
 
+  function openPanel(v) {
+    panel.classList.toggle("open", v);
+    sndBtn.setAttribute("aria-expanded", v ? "true" : "false");
+  }
+
   /* ---------- Аудио ---------- */
+  function volGain() { return Math.pow(vol / 100, 2); }
+
   function makeIR() {
     var len = Math.floor(ac.sampleRate * 1.2);
     var b = ac.createBuffer(2, len, ac.sampleRate);
@@ -373,7 +427,7 @@
         var C = window.AudioContext || window.webkitAudioContext;
         if (!C) return false;
         ac = new C();
-        var master = ac.createGain(); master.gain.value = 0.7;
+        master = ac.createGain(); master.gain.value = volGain();
         var comp = ac.createDynamicsCompressor();
         comp.threshold.value = -18; comp.ratio.value = 4;
         var lp = ac.createBiquadFilter();
@@ -389,20 +443,24 @@
     } catch (e) { return false; }
   }
 
-  function tone(f0, f1, dur, type, vol, delay, attack) {
+  function applyVol() {
+    if (master && ac) master.gain.setTargetAtTime(volGain(), ac.currentTime, 0.03);
+  }
+
+  function tone(f0, f1, dur, type, v, delay, attack) {
     var t = ac.currentTime + (delay || 0), a = attack || 0.01;
     var o = ac.createOscillator(), g = ac.createGain();
     o.type = type || "sine";
     o.frequency.setValueAtTime(f0, t);
     if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.linearRampToValueAtTime(v, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(bus);
     o.start(t); o.stop(t + dur + 0.05);
   }
 
-  function noise(dur, vol, delay, freq) {
+  function noise(dur, v, delay, freq) {
     var t = ac.currentTime + (delay || 0);
     var n = Math.floor(ac.sampleRate * dur);
     var buf = ac.createBuffer(1, n, ac.sampleRate);
@@ -411,7 +469,7 @@
     var s = ac.createBufferSource(); s.buffer = buf;
     var f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq || 1200;
     var g = ac.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(v, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(bus);
     s.start(t);
@@ -419,6 +477,7 @@
 
   var SFX = {
     tick: function () { tone(520, 470, 0.04, "sine", 0.025); },
+    preview: function () { tone(440, null, 0.06, "sine", 0.07); },
     press: function () { tone(220, 150, 0.08, "triangle", 0.12); noise(0.03, 0.05, 0, 1500); },
     lang: function () {
       tone(392, null, 0.07, "sine", 0.07);
@@ -445,16 +504,25 @@
       tone(330, 130, 0.26, "triangle", 0.1);
       noise(0.08, 0.06, 0, 1800);
     },
-    land: function () { tone(240, 200, 0.05, "sine", 0.05); }
+    land: function () { tone(240, 200, 0.05, "sine", 0.05); },
+    bloom: function () {
+      tone(523, null, 0.14, "sine", 0.07);
+      tone(659, null, 0.16, "sine", 0.06, 0.09);
+      tone(784, null, 0.24, "sine", 0.05, 0.18);
+    },
+    fold: function () { tone(440, 300, 0.22, "triangle", 0.07); }
   };
 
-  // звуки привязаны к моментам анимации рук (событие "handstage" из hands.js)
+  var eqKick = 0;
+
+  // звуки привязаны к событиям рук и лилии (событие "handstage")
   window.addEventListener("handstage", function (e) {
     try {
       var d = e.detail || {};
       if (!sfxOn) return;
-      if (calm && d.stage !== "select" && d.stage !== "deselect") return;
+      if (calm && d.stage !== "select" && d.stage !== "deselect" && d.stage !== "bloom") return;
       if (!ensure()) return;
+      eqKick = Math.min(1, eqKick + 0.7);
       switch (d.stage) {
         case "select":
           SFX.select();
@@ -465,6 +533,8 @@
         case "clench": SFX.clench(); break;
         case "deselect": SFX.deselect(); break;
         case "land": SFX.land(); break;
+        case "bloom": SFX.bloom(); break;
+        case "fold": SFX.fold(); break;
       }
     } catch (err) {}
   });
@@ -557,14 +627,49 @@
     }, 1000);
   }
 
-  /* ---------- Нажатия на кнопки ---------- */
-  bSfx.addEventListener("click", function () {
+  /* ---------- Эквалайзер ---------- */
+  var EQCH = "▁▂▃▄▅▆▇█";
+  var eqV = [0.1, 0.1, 0.1, 0.1], eqLast = "";
+
+  function eqTick() {
+    var playing = !!(amb && ac && ac.state === "running");
+    var ampl = 0.35 + 0.65 * (vol / 100);
+    var t = performance.now();
+    var s = "";
+    for (var i = 0; i < 4; i++) {
+      var target;
+      if (playing) {
+        target = calm
+          ? 0.3 + 0.12 * i
+          : (0.26 + 0.34 * (0.5 + 0.5 * Math.sin(t * 0.004 * (1 + i * 0.37) + i * 1.7)) + 0.2 * Math.random()) * ampl;
+      } else {
+        target = 0.06;
+      }
+      target = Math.min(1, target + eqKick * (0.4 + 0.6 * Math.random()) * ampl);
+      eqV[i] += (target - eqV[i]) * 0.45;
+      s += EQCH.charAt(Math.max(0, Math.min(7, Math.round(eqV[i] * 7))));
+    }
+    eqKick *= 0.8;
+    if (s !== eqLast) { eqEl.textContent = s; eqLast = s; }
+    eqEl.classList.toggle("live", playing);
+  }
+  setInterval(function () { if (!document.hidden) eqTick(); }, 90);
+
+  /* ---------- Нажатия ---------- */
+  sndBtn.addEventListener("click", function () {
+    var v = !panel.classList.contains("open");
+    openPanel(v);
+    if (v && (sfxOn || ambOn)) ensure();
+  });
+
+  tUi.addEventListener("click", function () {
     sfxOn = !sfxOn;
     save("sfx", sfxOn ? "1" : "0");
-    if (sfxOn && ensure()) SFX.press();
+    if (sfxOn && ensure()) { SFX.press(); eqKick = 0.7; }
     paint();
   });
-  bAmb.addEventListener("click", function () {
+
+  tAmb.addEventListener("click", function () {
     ambOn = !ambOn;
     save("amb", ambOn ? "1" : "0");
     if (ambOn) {
@@ -574,12 +679,36 @@
     }
     paint();
   });
+
+  var lastPrev = 0;
+  range.addEventListener("input", function () {
+    vol = parseInt(range.value, 10) || 0;
+    save("vol", String(vol));
+    pct.textContent = vol + "%";
+    if (ac) applyVol();
+    var now = performance.now();
+    if (sfxOn && ensure() && now - lastPrev > 120) { lastPrev = now; SFX.preview(); }
+  });
+
   bLang.addEventListener("click", function () {
     if (window.setLang) window.setLang(getLang() === "ru" ? "en" : "ru");
     if (sfxOn && ensure()) SFX.lang();
     paint();
   });
   window.addEventListener("langchange", paint);
+
+  document.addEventListener("pointerdown", function (e) {
+    if (!panel.classList.contains("open")) return;
+    if (panel.contains(e.target) || sndBtn.contains(e.target)) return;
+    openPanel(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && panel.classList.contains("open")) {
+      e.stopPropagation();
+      openPanel(false);
+      sndBtn.focus();
+    }
+  });
 
   // первое касание страницы «будит» звук (браузеры требуют жест пользователя)
   addEventListener("pointerdown", function () {
@@ -596,10 +725,159 @@
     });
   });
 
-  // пауза при скрытой вкладке
   document.addEventListener("visibilitychange", function () {
     if (!ac) return;
     if (document.hidden) ac.suspend();
     else if (sfxOn || ambOn) ac.resume();
   });
 })();
+
+
+/* ==========================================================
+   Контакты: лилия из кодовых знаков. Нажатие раскрывает цветок
+   и «расшифровывает» контактные данные.
+   ========================================================== */
+(function () {
+  var root = document.getElementById("contact");
+  if (!root) return;
+  var box = document.getElementById("lily");
+  var hint = document.getElementById("lily-hint");
+  var copyBtn = document.getElementById("copy-mail");
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var getLang = function () { return window.getLang ? window.getLang() : "ru"; };
+  var MAIL = "ilin.sec@yandex.ru";
+
+  var T = {
+    ru: { closed: "контакты · нажми", opened: "контакты · свернуть", copy: "копировать", copied: "✓ скопировано" },
+    en: { closed: "contact · press", opened: "contact · close", copy: "copy", copied: "✓ copied" }
+  };
+  var open = false, hover = false, copiedTimer = null;
+
+  function paintTexts() {
+    var t = T[getLang()];
+    hint.textContent = open ? t.opened : t.closed;
+    if (!copiedTimer) copyBtn.textContent = t.copy;
+    box.setAttribute("aria-label", open ? "Свернуть контакты" : "Показать контакты");
+  }
+  paintTexts();
+  window.addEventListener("langchange", paintTexts);
+
+  var CIPHER = "0123456789ABCDEF#$%&*+=<>/\\|{}[]";
+  function scramble(el, delay) {
+    var final = el.dataset.t, n = final.length, step = 0, total = 16;
+    if (reduced) { el.textContent = final; return; }
+    function frame(k) {
+      var s = "";
+      for (var i = 0; i < n; i++) {
+        s += i < k ? final.charAt(i) : CIPHER.charAt(Math.floor(Math.random() * CIPHER.length));
+      }
+      return s;
+    }
+    el.textContent = frame(0);
+    setTimeout(function run() {
+      step++;
+      el.textContent = step >= total ? final : frame(Math.floor(n * step / total));
+      if (step < total) setTimeout(run, 35);
+    }, delay);
+  }
+
+  function setOpen(v) {
+    if (v === open) return;
+    open = v;
+    root.classList.toggle("open", open);
+    box.setAttribute("aria-expanded", open ? "true" : "false");
+    paintTexts();
+    window.dispatchEvent(new CustomEvent("handstage", { detail: { stage: open ? "bloom" : "fold", side: "purple" } }));
+    if (open) {
+      Array.prototype.forEach.call(root.querySelectorAll(".cv"), function (el, i) { scramble(el, i * 160); });
+    }
+  }
+
+  box.addEventListener("click", function () { setOpen(!open); });
+  box.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(!open); }
+  });
+  box.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
+  box.addEventListener("pointerleave", function () { hover = false; });
+
+  var bc = document.getElementById("bar-contact");
+  if (bc) {
+    bc.addEventListener("click", function () {
+      root.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+      setTimeout(function () { setOpen(true); }, reduced ? 0 : 450);
+    });
+  }
+
+  // копирование почты
+  copyBtn.addEventListener("click", function () {
+    function done() {
+      copyBtn.textContent = T[getLang()].copied;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(function () { copiedTimer = null; paintTexts(); }, 1800);
+    }
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = MAIL;
+        ta.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        done();
+      } catch (e) {}
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(MAIL).then(done, fallback);
+    else fallback();
+  });
+
+  /* ---------- Рисование лилии ---------- */
+  try {
+    var RAD = Math.PI / 180;
+    var W = 180, H = 260, CELL = 6;
+    var COLS = Math.floor(W / CELL), ROWS = Math.floor(H / CELL);
+    var CX = 90, CY = 96, STEPS = 24;
+    var GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
+    var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+
+    var cv = box.querySelector("canvas");
+    cv.width = W * 2;
+    cv.height = H * 2;
+    var ctx = cv.getContext("2d");
+    var mask = document.createElement("canvas");
+    mask.width = W;
+    mask.height = H;
+    var mctx = mask.getContext("2d", { willReadFrequently: true });
+
+    // лепесток или лист: форма «линзы» вдоль оси, загнутая на конце
+    function shape(x, y, ang, len, wd, curl, b0, b1, gch) {
+      mctx.save();
+      mctx.translate(x, y);
+      mctx.rotate(ang);
+      var g = mctx.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0, "rgb(255," + gch + "," + b0 + ")");
+      g.addColorStop(1, "rgb(255," + gch + "," + b1 + ")");
+      mctx.fillStyle = g;
+      mctx.beginPath();
+      mctx.moveTo(0, 0);
+      mctx.bezierCurveTo(wd, -len * 0.25, wd * 0.9 + curl * 0.4, -len * 0.75, curl, -len);
+      mctx.bezierCurveTo(-wd * 0.9 + curl * 0.4, -len * 0.75, -wd, -len * 0.25, 0, 0);
+      mctx.closePath();
+      mctx.fill();
+      mctx.restore();
+    }
+
+    function draw(b) {
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.fillStyle = "#000";
+      mctx.fillRect(0, 0, W, H);
+
+      mctx.strokeStyle = "rgb(255,255,70)";
+      mctx.lineWidth = 7;
+      mctx.lineCap = "round";
+      mctx.beginPath();
+      mctx.moveTo(CX, CY + 6);
+      mctx.quadraticCurveTo(CX + 16, 170, CX - 4, 256);
+      mctx.stroke();
+
+      shape(97, 175, -64 * RAD, 
