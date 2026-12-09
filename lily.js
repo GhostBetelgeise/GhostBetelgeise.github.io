@@ -171,13 +171,14 @@
   var GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
 
-  // два задних лепестка для объёма и три подписанных
+    // два задних лепестка для объёма и три подписанных
+  // t — на какой доле длины лепестка стоит подпись, dy — сдвиг вниз
   var PET = [
     { a: -28, len: 104, wd: 24, br: 170 },
     { a: 28, len: 104, wd: 24, br: 170 },
-    { a: -60, len: 128, wd: 30, br: 215, key: "tg" },
-    { a: 60, len: 128, wd: 30, br: 215, key: "gh" },
-    { a: 0, len: 134, wd: 34, br: 250, key: "mail", flat: true }
+    { a: -60, len: 128, wd: 30, br: 215, key: "tg", t: 0.66, dy: 14 },
+    { a: 60, len: 128, wd: 30, br: 215, key: "gh", t: 0.66, dy: 14 },
+    { a: 0, len: 134, wd: 34, br: 250, key: "mail", t: 0.62, dy: 0 }
   ];
 
   function geo(p, b) {
@@ -185,19 +186,16 @@
     return { ang: p.a * f, len: p.len * (0.78 + 0.22 * b), wd: p.wd * (0.7 + 0.3 * b) };
   }
 
+  var TILT = 6; // наклон подписей в градусах (0 — строго горизонтально)
+
   // плашки с контактами следуют за лепестками при раскрытии
   function place(b) {
     PET.forEach(function (p) {
       if (!p.key) return;
       var g = geo(p, b), th = g.ang * RAD;
-      var x = CX + Math.sin(th) * g.len * 0.58;
-      var y = CY - Math.cos(th) * g.len * 0.58;
-      var rot = 0;
-      if (!p.flat) {
-        var dx = Math.sin(th), dy = -Math.cos(th);
-        if (dx < 0) { dx = -dx; dy = -dy; }
-        rot = Math.atan2(dy, dx) / RAD;
-      }
+      var x = CX + Math.sin(th) * g.len * p.t;
+      var y = CY - Math.cos(th) * g.len * p.t + p.dy * b;
+      var rot = p.a < 0 ? TILT * b : (p.a > 0 ? -TILT * b : 0);
       var el = plates[p.key];
       el.style.left = (x / W * 100).toFixed(2) + "%";
       el.style.top = (y / H * 100).toFixed(2) + "%";
