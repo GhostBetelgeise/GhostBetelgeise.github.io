@@ -880,4 +880,114 @@
       mctx.quadraticCurveTo(CX + 16, 170, CX - 4, 256);
       mctx.stroke();
 
-      shape(97, 175, -64 * RAD, 
+            shape(97, 175, -64 * RAD, 70, 9, -12, 40, 170, 255);
+      shape(94, 214, 58 * RAD, 62, 8, 10, 40, 150, 255);
+
+      var maxA = (10 + 72 * b) * RAD, L = 62 + 18 * b, wd = 15 + 4 * b;
+      [[-1, 0.88, 190], [1, 0.88, 190], [-0.5, 0.96, 215], [0.5, 0.96, 215], [0, 1, 250]].forEach(function (p) {
+        var sg = p[0] < 0 ? -1 : (p[0] > 0 ? 1 : 0);
+        shape(CX, CY, p[0] * maxA, L * p[1], wd, sg * L * 0.2 * b, 45, p[2], 0);
+      });
+
+      if (b > 0.3) {
+        var s = (b - 0.3) / 0.7;
+        mctx.lineWidth = 2.2;
+        [-34, -20, -8, 8, 20, 34].forEach(function (d) {
+          var a = d * RAD * s, len = 26 + 18 * s;
+          var x = CX + Math.sin(a) * len, y = CY - Math.cos(a) * len;
+          mctx.strokeStyle = "rgb(255,0,150)";
+          mctx.beginPath(); mctx.moveTo(CX, CY); mctx.lineTo(x, y); mctx.stroke();
+          mctx.fillStyle = "rgb(255,0,255)";
+          mctx.beginPath(); mctx.arc(x, y, 3, 0, Math.PI * 2); mctx.fill();
+        });
+      }
+    }
+
+    function sample(b) {
+      draw(b);
+      var d = mctx.getImageData(0, 0, W, H).data;
+      var n = COLS * ROWS;
+      var lum = new Float32Array(n), br = new Float32Array(n), st = new Uint8Array(n);
+      for (var r = 0; r < ROWS; r++) {
+        for (var c = 0; c < COLS; c++) {
+          var x = Math.floor(c * CELL + CELL / 2), y = Math.floor(r * CELL + CELL / 2);
+          var p = (y * W + x) * 4, i = r * COLS + c;
+          lum[i] = d[p] / 255;
+          st[i] = d[p + 1] > 128 ? 1 : 0;
+          br[i] = d[p + 2] / 255;
+        }
+      }
+      return { lum: lum, br: br, st: st };
+    }
+
+    var cache = [];
+    function getMask(b) {
+      var k = Math.round(b * STEPS);
+      return cache[k] || (cache[k] = sample(k / STEPS));
+    }
+
+    var colCache = {};
+    function hsl(h, s, l) {
+      var key = h + "," + Math.round(s) + "," + Math.round(l);
+      return colCache[key] || (colCache[key] = "hsl(" + h + "," + Math.round(s) + "%," + Math.round(l) + "%)");
+    }
+
+    var N = COLS * ROWS;
+    var noise = new Float32Array(N), chs = new Uint8Array(N);
+    for (var q = 0; q < N; q++) {
+      noise[q] = Math.random();
+      chs[q] = Math.floor(Math.random() * GLYPHS.length);
+    }
+    var bloom = 0, visible = true, lastDraw = 0;
+
+    function render(t) {
+      var M = getMask(bloom);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.font = (CELL + 1) + "px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (var r = 0; r < ROWS; r++) {
+        for (var c = 0; c < COLS; c++) {
+          var i = r * COLS + c;
+          var lum = M.lum[i];
+          if (lum < 0.02 || (lum < 0.97 && noise[i] > lum)) continue;
+          if (Math.random() < 0.04) chs[i] = Math.floor(Math.random() * GLYPHS.length);
+          var x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
+          var cf = M.br[i];
+          var wave = (Math.sin(t * 0.002 - y * 0.05 + x * 0.02) + 1) / 2;
+          var hue, s, l;
+          if (M.st[i]) { hue = 252; s = 28 + 30 * cf; l = 14 + 22 * cf + wave * 5; }
+          else { hue = 282; s = 25 + 60 * cf; l = 16 + 36 * cf + wave * 8 + 6 * bloom * cf; }
+          ctx.fillStyle = hsl(hue, s, Math.min(l, 62));
+          ctx.fillText(GLYPHS.charAt(chs[i]), x, y);
+        }
+      }
+    }
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(box);
+    }
+
+    var last = performance.now();
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (document.hidden) { last = now; return; }
+      var dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      var target = open ? 1 : (hover ? 0.22 : 0);
+      var prev = bloom;
+      if (reduced) bloom = target;
+      else bloom += clamp(target - bloom, -1.3 * dt, 0.9 * dt);
+      if (!visible) return;
+      var moved = bloom !== prev;
+      var gap = moved ? 33 : (reduced ? 250 : 110);
+      if (now - lastDraw >= gap) { render(now); lastDraw = now; }
+    }
+    requestAnimationFrame(frame);
+  } catch (err) {
+    box.style.display = "none";
+    root.classList.add("open");
+  }
+})();
