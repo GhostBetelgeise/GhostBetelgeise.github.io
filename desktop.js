@@ -3,7 +3,7 @@
   try {
     var fl = document.createElement("link");
     fl.rel = "stylesheet";
-    fl.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&family=JetBrains+Mono:wght@400;700&display=swap";
+    fl.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;600&display=swap";
     document.head.appendChild(fl);
   } catch (e) {}
 
