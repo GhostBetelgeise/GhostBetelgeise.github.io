@@ -1,0 +1,138 @@
+/* Контакты: терминальная печать без знака доллара */
+#contact .tc {
+  width: min(100%, 34ch);
+  margin: 8px auto 0;
+  text-align: left;
+  font: clamp(12px, 3.3vw, 15px)/1.8 var(--font-text, monospace);
+  color: var(--text, #cfd6de);
+}
+
+#contact .tc-line {
+  min-height: 2em;
+  white-space: normal;
+}
+
+#contact .tc-k {
+  display: inline-block;
+  min-width: 8ch;
+  color: #b79cf0;
+}
+
+#contact .tc-a {
+  display: inline-block;
+  width: 3ch;
+  text-align: center;
+  color: var(--muted, #929baa);
+}
+
+#contact .tc-v {
+  color: #e0e5ed;
+  overflow-wrap: anywhere;
+  text-decoration-color: #605774;
+  text-underline-offset: 3px;
+}
+
+#contact .tc-v:hover {
+  color: #fff;
+  text-decoration-color: currentColor;
+}
+
+#contact .tc-copy {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 26px;
+  margin-left: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b79cf0;
+  font: inherit;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+#contact .tc-copy:hover { color: #fff; }
+
+#contact .tc-copy:focus-visible,
+#contact .tc-v:focus-visible {
+  outline: 1px solid #b79cf0;
+  outline-offset: 2px;
+}
+
+#contact .tc-copy[hidden],
+#contact .tc-v[hidden] {
+  display: none;
+}
+
+#contact .tc-cursor {
+  margin-left: 2px;
+  color: #c9b6ff;
+  animation: contact-cursor-blink 1s steps(2) infinite;
+}
+
+@keyframes contact-cursor-blink {
+  50% { opacity: 0; }
+}
+
+#contact .tc-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Внизу только звук и язык; общей полосы больше нет */
+body > .bar {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px)) auto;
+  width: max-content;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+body > .bar > .bar-contact {
+  display: none;
+}
+
+body > .bar > .bar-ctl {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+body > .bar > .bar-ctl > .bar-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #49405d;
+  border-radius: 6px;
+  background: #101019;
+}
+
+body > .bar > .bar-ctl > .bar-btn:focus-visible {
+  outline: 1px solid #b79cf0;
+  outline-offset: 2px;
+}
+
+body > .bar > .snd-panel {
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(300px, calc(100vw - 24px));
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #contact .tc-cursor { animation: none; }
+}
