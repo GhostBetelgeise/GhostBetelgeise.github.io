@@ -1,0 +1,45 @@
+:root{--red:#ff2b3d;--blue:#2b8cff;--bg:#05070a;--text:#e6edf3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+#rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.35}
+.top,.split,.digest,footer{position:relative;z-index:1}
+.top{text-align:center;padding:40px 20px 16px}
+.top h1{margin:0;font-size:clamp(28px,5vw,48px);letter-spacing:.04em}
+.top p{margin:6px 0 0;color:#9aa4af}
+
+.split{display:flex;min-height:70vh;max-width:1200px;margin:0 auto}
+.side{flex:1;padding:32px 28px;transition:flex .4s ease,background .4s}
+.split:has(.red:hover) .red,.split:has(.blue:hover) .blue{flex:1.35}
+.red{background:linear-gradient(90deg,rgba(255,43,61,.16),rgba(255,43,61,.03));border-left:2px solid var(--red)}
+.blue{background:linear-gradient(270deg,rgba(43,140,255,.16),rgba(43,140,255,.03));border-right:2px solid var(--blue);text-align:left}
+.red h2,.red .pill-label{color:var(--red)}
+.blue h2,.blue .pill-label{color:var(--blue)}
+.pill-label{font:600 12px/1 ui-monospace,monospace;letter-spacing:.3em}
+h2{margin:8px 0 4px;font-size:32px}
+h3{margin:24px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.15em;color:#9aa4af}
+.lead{margin:0;color:#c9d1d9}
+
+.tags{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.tags li{padding:4px 12px;border-radius:999px;font-size:14px;border:1px solid}
+.red .tags li{border-color:var(--red);box-shadow:0 0 10px rgba(255,43,61,.25)}
+.blue .tags li{border-color:var(--blue);box-shadow:0 0 10px rgba(43,140,255,.25)}
+.projects{padding-left:18px}.projects li{margin:10px 0}
+a{color:inherit}.blue a{color:var(--blue)}
+
+.center{width:0;position:relative}
+.hand{position:absolute;top:50%;width:150px;height:200px;margin-top:-100px;display:grid;place-items:center;
+  border:1px dashed #6e7681;border-radius:12px;background:rgba(5,7,10,.85);font-size:12px;color:#8b949e;text-align:center}
+.hand-left{right:0;border-color:var(--red)}
+.hand-right{left:0;border-color:var(--blue)}
+
+.digest{max-width:900px;margin:48px auto 0;padding:0 20px}
+.digest h2{font-size:24px}
+#digest-list{padding-left:18px}#digest-list li{margin:10px 0}
+footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:#8b949e}
+
+@media(max-width:800px){
+  .split{flex-direction:column}
+  .center{display:none}
+  .split:has(.red:hover) .red,.split:has(.blue:hover) .blue{flex:1}
+}
+@media(prefers-reduced-motion:reduce){#rain{display:none}.side{transition:none}}
