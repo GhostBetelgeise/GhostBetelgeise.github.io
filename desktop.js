@@ -307,3 +307,34 @@
     banner(err && err.message ? err.message : err);
   }
 })();
+
+/* ---------- Подключение ticker.js и sound.js, если их нет в index.html ---------- */
+(function () {
+  function note(text) {
+    var n = document.createElement("div");
+    n.style.cssText = "position:fixed;left:8px;right:8px;bottom:calc(var(--bar-h) + 8px);z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    n.textContent = text;
+    document.body.appendChild(n);
+  }
+
+  // открой сайт с #debug в адресе, и ошибки скриптов покажутся плашкой
+  if (location.hash === "#debug") {
+    window.addEventListener("error", function (e) {
+      note("JS: " + e.message + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")");
+    });
+  }
+
+  function load() {
+    ["ticker.js", "sound.js"].forEach(function (name) {
+      if (document.querySelector('script[src^="' + name + '"]')) return;
+      var s = document.createElement("script");
+      s.src = name + "?v=11";
+      s.onerror = function () { note(name + ": файл не найден в корне репозитория"); };
+      document.body.appendChild(s);
+    });
+  }
+
+  // проверяем после разбора страницы, чтобы не загрузить скрипт дважды
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load);
+  else load();
+})();
