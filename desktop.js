@@ -1,5 +1,4 @@
 (function () {
-  // Подключение шрифтов (все с полной кириллицей)
   try {
     var fl = document.createElement("link");
     fl.rel = "stylesheet";
@@ -19,9 +18,8 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
-    const ONLY_DESKTOP = false; // true: шифровать только на ПК
+    const ONLY_DESKTOP = false;
 
-    // Строка терминала
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
@@ -53,7 +51,6 @@
       })();
     }
 
-    // Лента новостей
     const FALLBACK = [
       { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
       { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
@@ -148,6 +145,7 @@
     syncEnc();
 
     setInterval(function () {
+      if (document.hidden) return;
       const active = !ONLY_DESKTOP || mq.matches;
       ["red", "blue"].forEach(function (k) {
         const e = encs[k];
@@ -170,7 +168,6 @@
       });
     }, 40);
 
-    // Клавиши ← → Esc (только ПК)
     addEventListener("keydown", function (e) {
       if (!mq.matches) return;
       if (e.target && /input|textarea/i.test(e.target.tagName)) return;
@@ -185,17 +182,28 @@
       }
     });
 
-    // Лёгкий параллакс рук за курсором (только ПК)
+    // Параллакс: одно обновление за кадр
     const hands = document.querySelector(".hands");
     if (hands && !reduced) {
+      let tx = 0, ty = 0, pending = false;
       addEventListener("pointermove", function (e) {
         if (!mq.matches || e.pointerType !== "mouse") return;
-        const nx = e.clientX / innerWidth - 0.5;
-        const ny = e.clientY / innerHeight - 0.5;
-        hands.style.setProperty("--px", (nx * 14).toFixed(1) + "px");
-        hands.style.setProperty("--py", (ny * 8).toFixed(1) + "px");
+        tx = (e.clientX / innerWidth - 0.5) * 14;
+        ty = (e.clientY / innerHeight - 0.5) * 8;
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () {
+          pending = false;
+          hands.style.setProperty("--px", tx.toFixed(1) + "px");
+          hands.style.setProperty("--py", ty.toFixed(1) + "px");
+        });
       });
     }
+
+    // Звук
+    var sc = document.createElement("script");
+    sc.src = "sound.js?v=4";
+    document.body.appendChild(sc);
   } catch (err) {
     banner(err && err.message ? err.message : err);
   }
