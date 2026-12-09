@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Владислав Ильин — SOC / Red & Blue</title>
 <meta name="description" content="Аналитик SOC. Мониторинг, расследование инцидентов, detection engineering, OSINT и основы пентеста.">
-<link rel="stylesheet" href="style.css?v=3">
-<link rel="stylesheet" href="desktop.css?v=4" media="(min-width:900px)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -23,7 +25,6 @@
 
 <main class="split">
   <section class="side red" aria-labelledby="red-title">
-    <div class="pill-label">RED PILL</div>
     <h2 id="red-title">Атака</h2>
     <p class="lead">Смотрю на инфраструктуру глазами нарушителя.</p>
     <h3>Навыки</h3>
@@ -40,7 +41,6 @@
   </section>
 
   <section class="side blue" aria-labelledby="blue-title">
-    <div class="pill-label">BLUE PILL</div>
     <h2 id="blue-title">Защита</h2>
     <p class="lead">Нахожу атаку в журналах и закрываю повторение.</p>
     <h3>Навыки</h3>
@@ -69,16 +69,8 @@
   <a href="https://github.com/GhostBetelgeise">GitHub</a>
 </footer>
 
-<script>
-window.addEventListener("error", function (e) {
-  var d = document.createElement("div");
-  d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
-  d.textContent = "JS: " + e.message + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")";
-  document.body.appendChild(d);
-});
-</script>
-<script src="script.js?v=3"></script>
-<script src="hands.js?v=3"></script>
-<script src="desktop.js?v=3"></script>
+<script src="script.js?v=6"></script>
+<script src="hands.js?v=6"></script>
+<script src="desktop.js?v=6"></script>
 </body>
 </html>
