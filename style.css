@@ -175,3 +175,42 @@ body[data-focus="blue"] .hand-red canvas{max-width:clamp(56px,17vw,96px);opacity
 .side.encrypted b,
 .side.encrypted h3,
 .side.encrypted a{color:inherit}
+
+/* ---- Пиксельный шрифт ---- */
+body,body *,body *::before,body *::after{
+  font-family:"Pixelify Sans","Courier New",monospace !important;
+}
+
+/* ---- Подзаголовки ---- */
+.side.red{--accent:var(--red-bright)}
+.side.blue{--accent:var(--blue-bright)}
+
+.side h3{
+  display:flex;align-items:center;gap:10px;
+  margin:28px 0 12px;
+  font-size:14px;font-weight:700;letter-spacing:.16em;
+  color:#f1f4f8;
+  text-shadow:0 0 8px color-mix(in srgb,var(--accent) 45%,transparent);
+}
+.side h3::before{content:"//";color:var(--accent);letter-spacing:0}
+.side h3::after{content:"";flex:1;height:1px;
+  background:linear-gradient(90deg,var(--accent),transparent);opacity:.5}
+
+/* синяя колонка зеркально */
+.side.blue h3{flex-direction:row-reverse;margin-right:0}
+.side.blue h3::after{background:linear-gradient(270deg,var(--accent),transparent)}
+
+/* выбранная сторона: подзаголовки по центру */
+:is(body[data-focus="red"],body[data-focus="blue"]) .side h3{
+  justify-content:center;flex-direction:row;padding-left:0;margin-right:0}
+:is(body[data-focus="red"],body[data-focus="blue"]) .side h3::after{
+  content:"//";flex:none;height:auto;background:none;opacity:1;
+  color:var(--accent);letter-spacing:0}
+
+/* телефон: у сжатой колонки без украшений */
+@media (max-width:700px){
+  body[data-focus="red"] .side.blue h3::before,
+  body[data-focus="red"] .side.blue h3::after,
+  body[data-focus="blue"] .side.red h3::before,
+  body[data-focus="blue"] .side.red h3::after{display:none}
+}
