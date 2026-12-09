@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Владислав Ильин — SOC / Red & Blue</title>
 <meta name="description" content="Аналитик SOC. Мониторинг, расследование инцидентов, detection engineering, OSINT и основы пентеста.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -67,8 +67,17 @@
   <a href="mailto:ilin.sec@yandex.ru">Почта</a>
   <a href="https://github.com/GhostBetelgeise">GitHub</a>
 </footer>
-<script src="script.js"></script>
-<script src="hands.js"></script>
-<script src="desktop.js"></script>
+
+<script>
+window.addEventListener("error", function (e) {
+  var d = document.createElement("div");
+  d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+  d.textContent = "JS: " + e.message + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")";
+  document.body.appendChild(d);
+});
+</script>
+<script src="script.js?v=3"></script>
+<script src="hands.js?v=3"></script>
+<script src="desktop.js?v=3"></script>
 </body>
 </html>
