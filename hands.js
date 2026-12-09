@@ -17,8 +17,8 @@
     const HOVER_DELAY = 150;     // мс до реакции на наведение
     const FLICKER_FINGER = 0.05; // шанс смены символа на пальцах за кадр
     const FLICKER_PALM = 0.02;   // то же для ладони
-    const SPARKLE = 0.006;       // редкие яркие искры
     const WAVE_SPEED = 0.0022;   // скорость волны свечения
+    const MAX_LIGHT = 56;        // потолок яркости символов
     const IDLE_GAP = 110;        // мс между кадрами в покое
     const MOVE_GAP = 33;         // мс между кадрами при движении
 
@@ -40,9 +40,15 @@
     ];
     const FR = [0.42, 0.33, 0.25];
 
-    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 8, r: 5.5, tilt: 12 };
+    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 10, r: 6.5, tilt: 12 };
     const TABLE = { x: 88, y: 292, rx: 38, ry: 3.5 };
     const MASK_STEPS = 40;
+
+    // состояние рук для звука + события ключевых моментов
+    window.HAND_STATE = {};
+    function emit(stage, side) {
+      window.dispatchEvent(new CustomEvent("handstage", { detail: { stage: stage, side: side } }));
+    }
 
     const mask = document.createElement("canvas");
     mask.width = HW;
@@ -151,6 +157,49 @@
       return v;
     }
 
+    // Пилюля: двухцветная капсула со швом, бликом и объёмом
+    function drawPill(c, hue, cx, cy, half, r, rot, alpha) {
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(cx, cy);
+      c.rotate(rot);
+
+      c.beginPath();
+      c.moveTo(-half, -r);
+      c.lineTo(half, -r);
+      c.arc(half, 0, r, -Math.PI / 2, Math.PI / 2);
+      c.lineTo(-half, r);
+      c.arc(-half, 0, r, Math.PI / 2, Math.PI * 1.5);
+      c.closePath();
+
+      c.save();
+      c.clip();
+      c.fillStyle = hsl(hue, 78, 48);
+      c.fillRect(-half - r, -r, half + r, 2 * r);
+      c.fillStyle = hsl(hue, 22, 84);
+      c.fillRect(0, -r, half + r, 2 * r);
+      const g = c.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, "rgba(255,255,255,.4)");
+      g.addColorStop(0.45, "rgba(255,255,255,0)");
+      g.addColorStop(1, "rgba(0,0,0,.4)");
+      c.fillStyle = g;
+      c.fillRect(-half - r, -r, 2 * (half + r), 2 * r);
+      c.restore();
+
+      c.strokeStyle = "rgba(0,0,0,.35)";
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.moveTo(0, -r);
+      c.lineTo(0, r);
+      c.stroke();
+
+      c.strokeStyle = hsl(hue, 55, 20);
+      c.lineWidth = 0.8;
+      c.stroke();
+
+      c.restore();
+    }
+
     const HANDS = [];
     let focus = null;
 
@@ -174,7 +223,7 @@
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
         mirror: side === "red",
-        rise: 0, curl: 0, mcache: [], pullPx: null,
+        rise: 0, curl: 0, vR: 0, vC: 0, mcache: [], pullPx: null,
         hoverSince: null, sel: false, dim: false,
         visible: true, lastDraw: 0,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
@@ -212,9 +261,11 @@
     }
 
     function setFocus(side) {
+      const was = focus;
       focus = side;
       document.body.dataset.focus = side || "";
       applyTargets();
+      emit(side ? "select" : "deselect", side || was);
     }
 
     function stepHand(h, dt, now) {
@@ -239,6 +290,16 @@
       const sC = reducedMotion ? 1 : (curlT >= h.curl ? CURL_SPEED : CURL_SPEED * RELEASE_BOOST) * dt;
       h.curl += clamp(curlT - h.curl, -sC, sC);
 
+      const d = Math.max(dt, 0.001);
+      h.vR = (h.rise - r0) / d;
+      h.vC = (h.curl - c0) / d;
+
+      // ключевые моменты для звука
+      if (h.sel && r0 < 0.98 && h.rise >= 0.98) emit("catch", h.side);
+      if (h.sel && c0 < 0.55 && h.curl >= 0.55) emit("squeeze", h.side);
+      if (h.sel && c0 < 0.98 && h.curl >= 0.98) emit("clench", h.side);
+      if (!h.sel && r0 >= 0.15 && h.rise < 0.15 && h.curl < 0.05) emit("land", h.side);
+
       return h.rise !== r0 || h.curl !== c0;
     }
 
@@ -258,43 +319,36 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, h.cv.width, h.cv.height);
       c.setTransform(2, 0, 0, 2, 0, 0);
-      c.font = (CELL + 1) + "px monospace";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
 
       const pillX = PILL.x0 + (PILL.x1 - PILL.x0) * er;
       const pillY = PILL.y0 + (PILL.y1 - PILL.y0) * er;
       const pScale = 1 - 0.25 * ec;
       const pHalf = PILL.half * pScale;
       const pR = PILL.r * pScale;
-      const pillAlpha = h.dim ? 0.28 : (0.6 + 0.4 * er) * (1 - 0.6 * ec);
-      const visible = 1 - 0.4 * ec;
+      const pillAlpha = (h.dim ? 0.28 : (0.7 + 0.3 * er) * (1 - 0.65 * ec))
+        * (ec > 0.5 ? 0.75 + 0.25 * Math.sin(t * 0.003) : 1);
       const tilt = PILL.tilt * RAD;
       const cos = Math.cos(tilt), sin = Math.sin(tilt);
-      const pillHot = hsl(h.hue, 90, 62), pillCold = hsl(h.hue, 45, 34), haloCol = hsl(h.hue, 85, 60);
+
+      // пилюля рисуется под рукой, пальцы закрывают её частично
+      drawPill(
+        c, h.hue,
+        h.mirror ? HW - pillX : pillX, pillY,
+        pHalf, pR,
+        h.mirror ? tilt : -tilt,
+        pillAlpha
+      );
+
+      c.font = (CELL + 1) + "px monospace";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const haloCol = hsl(h.hue, 70, 55);
 
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
           const i = r * COLS + col;
           const x = col * CELL + CELL / 2;
           const y = r * CELL + CELL / 2;
-
-          const ux = h.mirror ? HW - x : x;
-          const dx = ux - pillX, dy = y - pillY;
-          const lx = dx * cos - dy * sin;
-          const ly = dx * sin + dy * cos;
-          const px = clamp(lx, -pHalf, pHalf);
-          const dist = Math.hypot(lx - px, ly);
-
-          if (dist <= pR && h.noise[i] <= visible) {
-            if (Math.random() < 0.04) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
-            const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.004 + i) : 1;
-            c.globalAlpha = pillAlpha * flick;
-            c.fillStyle = lx > 0 ? pillHot : pillCold;
-            c.fillText(lx > 0 && ec < 0.5 ? "▓" : GLYPHS[h.ch[i]], x, y);
-            c.globalAlpha = 1;
-            continue;
-          }
 
           const lum = M.lum[i];
           if (lum >= 0.02 && !(lum < 0.97 && h.noise[i] > lum)) {
@@ -313,21 +367,28 @@
             cf = clamp(cf, 0, 1);
 
             const wave = (Math.sin(t * WAVE_SPEED - y * 0.05) + 1) / 2;
-            let s = 10 + 75 * cf;
-            let l = 15 + 38 * cf + wave * (8 + 10 * cf) + 6 * ec * cf;
-            if (Math.random() < SPARKLE) { s = 70; l = 78; }
+            const s = 10 + 70 * cf;
+            const l = Math.min(MAX_LIGHT, 15 + 34 * cf + wave * (7 + 8 * cf) + 5 * ec * cf);
             c.fillStyle = hsl(h.hue, s, l);
             c.fillText(GLYPHS[h.ch[i]], x, y);
             continue;
           }
 
-          if (ec > 0.3 && dist <= pR + 6 && h.noise[i] < 0.35) {
-            const flick = 0.5 + 0.5 * Math.sin(t * 0.003 + i * 1.7);
-            c.globalAlpha = 0.28 * ec * flick;
-            c.fillStyle = haloCol;
-            c.fillText(GLYPHS[h.ch[i]], x, y);
-            c.globalAlpha = 1;
-            continue;
+          // слабое свечение вокруг сжатой пилюли
+          if (ec > 0.3 && h.noise[i] < 0.35) {
+            const ux = h.mirror ? HW - x : x;
+            const dx = ux - pillX, dy = y - pillY;
+            const lx = dx * cos - dy * sin;
+            const ly = dx * sin + dy * cos;
+            const px = clamp(lx, -pHalf, pHalf);
+            if (Math.hypot(lx - px, ly) <= pR + 6) {
+              const flick = 0.5 + 0.5 * Math.sin(t * 0.003 + i * 1.7);
+              c.globalAlpha = 0.25 * ec * flick;
+              c.fillStyle = haloCol;
+              c.fillText(GLYPHS[h.ch[i]], x, y);
+              c.globalAlpha = 1;
+              continue;
+            }
           }
 
           const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
@@ -376,6 +437,7 @@
       for (let i = 0; i < HANDS.length; i++) {
         const h = HANDS[i];
         const moved = stepHand(h, dt, now);
+        window.HAND_STATE[h.side] = { rise: h.rise, curl: h.curl, dRise: h.vR, dCurl: h.vC };
         if (!h.visible) continue;
         const gap = moved ? MOVE_GAP : (reducedMotion ? 250 : IDLE_GAP);
         if (now - h.lastDraw >= gap) {
