@@ -9,6 +9,19 @@
 
   try {
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // ---- Скорость и мерцание (меняй здесь) ----
+    const RISE_SPEED = 1.0;      // подъём пилюли: доля пути в секунду
+    const CURL_SPEED = 0.6;      // сжатие пальцев: доля в секунду
+    const RELEASE_BOOST = 1.5;   // во сколько раз быстрее возврат
+    const HOVER_DELAY = 150;     // мс до реакции на наведение
+    const FLICKER_FINGER = 0.05; // шанс смены символа на пальцах за кадр
+    const FLICKER_PALM = 0.02;   // то же для ладони
+    const SPARKLE = 0.006;       // редкие яркие искры
+    const WAVE_SPEED = 0.0022;   // скорость волны свечения
+    const IDLE_GAP = 110;        // мс между кадрами в покое
+    const MOVE_GAP = 33;         // мс между кадрами при движении
+
     const HW = 180, HH = 306, CELL = 7;
     const COLS = Math.floor(HW / CELL), ROWS = Math.floor(HH / CELL);
     const GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
@@ -129,7 +142,6 @@
       return { lum: lum, fing: fing, seg: segv };
     }
 
-    // кэш цветов
     const colCache = new Map();
     function hsl(hue, s, l) {
       const ss = Math.round(s), ll = Math.round(l);
@@ -163,7 +175,7 @@
         hue: side === "red" ? 355 : 215,
         mirror: side === "red",
         rise: 0, curl: 0, mcache: [], pullPx: null,
-        hover: false, sel: false, dim: false,
+        hoverSince: null, sel: false, dim: false,
         visible: true, lastDraw: 0,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
         ch: Uint8Array.from({ length: n }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
@@ -177,7 +189,6 @@
       return h.mcache[idx] || (h.mcache[idx] = sampleMask(h.mirror, idx / MASK_STEPS));
     }
 
-    // заранее строим формы руки по одной, пока страница простаивает
     function warm() {
       for (let a = 0; a < HANDS.length; a++) {
         const h = HANDS[a];
@@ -206,10 +217,8 @@
       applyTargets();
     }
 
-    function stepHand(h, dt) {
-      const sR = reducedMotion ? 1 : 1.67 * dt;
-      const sC = reducedMotion ? 1 : 1.17 * dt;
-      const hoverOn = h.hover && !focus;
+    function stepHand(h, dt, now) {
+      const hoverOn = !focus && h.hoverSince !== null && now - h.hoverSince > HOVER_DELAY;
       const r0 = h.rise, c0 = h.curl;
 
       let riseT = h.sel ? 1 : (hoverOn ? 0.4 : 0);
@@ -221,9 +230,13 @@
         if (h.curl > curlT + 0.03) riseT = Math.max(riseT, h.rise);
       }
 
+      const sR = reducedMotion ? 1 : (riseT >= h.rise ? RISE_SPEED : RISE_SPEED * RELEASE_BOOST) * dt;
       h.rise += clamp(riseT - h.rise, -sR, sR);
+
       if (h.sel && h.rise < 0.98) curlT = 0;
       if (hoverOn && h.rise < 0.38) curlT = 0;
+
+      const sC = reducedMotion ? 1 : (curlT >= h.curl ? CURL_SPEED : CURL_SPEED * RELEASE_BOOST) * dt;
       h.curl += clamp(curlT - h.curl, -sC, sC);
 
       return h.rise !== r0 || h.curl !== c0;
@@ -234,7 +247,6 @@
       const ec = smooth(h.curl);
       const M = getMask(h, ec);
 
-      // подтягиваем текст вверх, пока рука сжата
       const pull = clamp((h.curl - 0.3) / 0.7, 0, 1);
       const pullPx = -pull * 0.5 * h.cv.clientHeight;
       if (h.pullPx === null || Math.abs(h.pullPx - pullPx) >= 0.5) {
@@ -275,8 +287,8 @@
           const dist = Math.hypot(lx - px, ly);
 
           if (dist <= pR && h.noise[i] <= visible) {
-            if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
-            const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.008 + i) : 1;
+            if (Math.random() < 0.04) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+            const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.004 + i) : 1;
             c.globalAlpha = pillAlpha * flick;
             c.fillStyle = lx > 0 ? pillHot : pillCold;
             c.fillText(lx > 0 && ec < 0.5 ? "▓" : GLYPHS[h.ch[i]], x, y);
@@ -287,7 +299,9 @@
           const lum = M.lum[i];
           if (lum >= 0.02 && !(lum < 0.97 && h.noise[i] > lum)) {
             const isFinger = M.fing[i] > 0.5;
-            if (Math.random() < (isFinger ? 0.16 : 0.05)) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+            if (Math.random() < (isFinger ? FLICKER_FINGER : FLICKER_PALM)) {
+              h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+            }
 
             let cf;
             if (isFinger) {
@@ -298,17 +312,17 @@
             }
             cf = clamp(cf, 0, 1);
 
-            const wave = (Math.sin(t * 0.004 - y * 0.05) + 1) / 2;
+            const wave = (Math.sin(t * WAVE_SPEED - y * 0.05) + 1) / 2;
             let s = 10 + 75 * cf;
             let l = 15 + 38 * cf + wave * (8 + 10 * cf) + 6 * ec * cf;
-            if (Math.random() < 0.012) { s = 70; l = 78; }
+            if (Math.random() < SPARKLE) { s = 70; l = 78; }
             c.fillStyle = hsl(h.hue, s, l);
             c.fillText(GLYPHS[h.ch[i]], x, y);
             continue;
           }
 
           if (ec > 0.3 && dist <= pR + 6 && h.noise[i] < 0.35) {
-            const flick = 0.5 + 0.5 * Math.sin(t * 0.006 + i * 1.7);
+            const flick = 0.5 + 0.5 * Math.sin(t * 0.003 + i * 1.7);
             c.globalAlpha = 0.28 * ec * flick;
             c.fillStyle = haloCol;
             c.fillText(GLYPHS[h.ch[i]], x, y);
@@ -345,9 +359,9 @@
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
       });
       el.addEventListener("pointerenter", function (ev) {
-        if (ev.pointerType === "mouse") h.hover = true;
+        if (ev.pointerType === "mouse") h.hoverSince = performance.now();
       });
-      el.addEventListener("pointerleave", function () { h.hover = false; });
+      el.addEventListener("pointerleave", function () { h.hoverSince = null; });
       if (io) io.observe(el);
     });
     applyTargets();
@@ -361,9 +375,9 @@
       last = now;
       for (let i = 0; i < HANDS.length; i++) {
         const h = HANDS[i];
-        const moved = stepHand(h, dt);
+        const moved = stepHand(h, dt, now);
         if (!h.visible) continue;
-        const gap = moved ? 33 : (reducedMotion ? 250 : 80);
+        const gap = moved ? MOVE_GAP : (reducedMotion ? 250 : IDLE_GAP);
         if (now - h.lastDraw >= gap) {
           try { renderHand(h, now); } catch (err) { fail(err); }
           h.lastDraw = now;
