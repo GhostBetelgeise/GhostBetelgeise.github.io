@@ -343,6 +343,42 @@ body{padding-bottom:96px}
 .dock .ticker-track{padding:10px 0}
 
 @media (min-width:900px){
+
+  /* ---- Солидная типографика: IBM Plex ---- */
+:root{
+  --font-display:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
+  --font-text:"IBM Plex Mono","Courier New",monospace;
+  --font-ui:var(--font-text);
+}
+
+body,body *,body *::before,body *::after{font-family:var(--font-text) !important}
+h1,h2{font-family:var(--font-display) !important;font-weight:600 !important}
+h3,.hand-hint,.dock-btn{font-family:var(--font-text) !important;font-weight:600 !important}
+
+.top h1{font-size:clamp(24px,7.4vw,38px);letter-spacing:.01em;line-height:1.15}
+.side h2{font-size:clamp(14px,20cqw,34px);letter-spacing:.01em;line-height:1.15}
+.digest h2{font-size:14px;letter-spacing:.14em;text-transform:uppercase}
+.side h3{font-size:12px;letter-spacing:.14em}
+.hand-hint{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.dock-btn{font-size:10px;letter-spacing:.06em}
+
+@media (min-width:900px){
+  .top h1{font-size:52px}
+  .hand-hint{font-size:12px}
+  .dock-btn{font-size:12px}
+}
+@media (max-width:700px){
+  body[data-focus="red"] .side.blue h2,
+  body[data-focus="blue"] .side.red h2{font-size:14px}
+}
+
+/* ---- Медленнее и спокойнее ---- */
+.hand,.side{transition:flex-grow .9s cubic-bezier(.45,0,.2,1),opacity .6s}
+.hand canvas{transition:opacity .6s,transform .5s,max-width .9s cubic-bezier(.45,0,.2,1)}
+@media (min-width:900px){
+  .hand{transition:flex-grow .9s cubic-bezier(.45,0,.2,1),opacity .6s,transform .6s ease-out}
+}
+.ticker-track{animation-duration:150s}
   .dock-btn{font-size:12px;padding:10px 14px}
   .dock .ticker{font-size:16px}
 }
