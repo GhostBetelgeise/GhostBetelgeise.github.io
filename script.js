@@ -1,3 +1,6 @@
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Дождь ---------- */
 const canvas = document.getElementById("rain");
 const ctx = canvas.getContext("2d");
 const chars = "01アイウエオカキクケコサシスセソ<>/{}#$%";
@@ -28,81 +31,192 @@ function draw() {
     drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
   });
 }
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!reduced) setInterval(draw, 70);
 
-// x, угол открытой, угол закрытой, длина, изгиб, ширина основания
-const FINGERS = [
-  [72, -24, 26, 58, -6, 8],
-  [88, -10, 14, 82, -4, 8],
-  [106, 4, -8, 92, 3, 8],
-  [123, 17, -24, 76, 6, 8],
+/* ---------- Руки из символов ---------- */
+const HW = 180, HH = 300, CELL = 8;
+const COLS = Math.floor(HW / CELL), ROWS = Math.floor(HH / CELL);
+const GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// x основания, угол раскрытой, угол сжатой, длина, изгиб, ширина
+const CLAWS = [
+  [62, -24, 26, 70, -7, 9],
+  [78, -10, 14, 98, -5, 9],
+  [96, 4, -8, 108, 3, 9],
+  [113, 17, -24, 90, 7, 9],
 ];
-const THUMB = [140, 64, 20, 56, 5, 10];
+const THUMB = [130, 64, 20, 64, 6, 11];
 
-function claw(L, k, w) {
-  return `M${-w} 0 C${-w} ${-0.4 * L} ${-4 + k * 0.3} ${-0.75 * L} ${k} ${-L} ` +
-         `C${4 + k * 0.6} ${-0.75 * L} ${w} ${-0.4 * L} ${w} 0 Z`;
+const mask = document.createElement("canvas");
+mask.width = HW; mask.height = HH;
+const mctx = mask.getContext("2d", { willReadFrequently: true });
+
+function clawPath(L, k, w) {
+  mctx.beginPath();
+  mctx.moveTo(-w, 0);
+  mctx.bezierCurveTo(-w, -0.4 * L, -4 + k * 0.3, -0.75 * L, k, -L);
+  mctx.bezierCurveTo(4 + k * 0.6, -0.75 * L, w, -0.4 * L, w, 0);
+  mctx.closePath();
 }
 
-function handSVG(side) {
-  const mirror = side === "red";
-  const g = `fg-${side}`, m = `m-${side}`, mg = `mg-${side}`, pg = `pg-${side}`;
-  const rim = 'stroke="currentColor" stroke-opacity=".35" stroke-width=".8"';
-  const defs =
-    `<defs>` +
-    `<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0" stop-color="currentColor"/><stop offset=".3" stop-color="currentColor" stop-opacity=".5"/>` +
-    `<stop offset=".62" stop-color="#1a1e26"/><stop offset="1" stop-color="#161a21"/></linearGradient>` +
-    `<linearGradient id="${pg}" gradientUnits="userSpaceOnUse" x1="0" y1="170" x2="0" y2="260">` +
-    `<stop offset="0" stop-color="#161a21"/><stop offset="1" stop-color="#10131a"/></linearGradient>` +
-    `<linearGradient id="${mg}" gradientUnits="userSpaceOnUse" x1="0" y1="215" x2="0" y2="300">` +
-    `<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>` +
-    `<mask id="${m}" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="300">` +
-    `<rect width="200" height="300" fill="url(#${mg})"/></mask></defs>`;
+function drawClaw(x, y, a, c, L, k, w, e) {
+  const ang = (c + (a - c) * e) * Math.PI / 180;
+  mctx.save();
+  mctx.translate(x, y);
+  mctx.rotate(ang);
+  mctx.scale(0.85 + 0.15 * e, 0.42 + 0.58 * e);
+  clawPath(L, k, w);
+  mctx.fill();
+  mctx.restore();
+}
 
-  const veins = ["M84 232 C80 252 86 272 82 298", "M98 226 C96 250 102 274 98 298",
-                 "M112 232 C116 252 110 274 114 298", "M72 244 C68 262 72 282 68 298"]
-    .map(d => `<path d="${d}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.1"/>`).join("");
-  const palm =
-    `<g mask="url(#${m})"><path d="M70 300 C68 262 60 238 58 214 C56 192 62 176 76 170 L128 170 ` +
-    `C142 176 148 196 145 218 C142 244 134 270 132 300 Z" fill="url(#${pg})" ${rim}/>${veins}</g>` +
-    `<path d="M80 176 C82 196 78 208 82 222 M118 176 C116 196 120 208 116 222" fill="none" stroke="#252b36" stroke-width="1"/>`;
+function sampleMask(mirror, e) {
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.fillStyle = "#000";
+  mctx.fillRect(0, 0, HW, HH);
+  if (mirror) { mctx.translate(HW, 0); mctx.scale(-1, 1); }
 
-  const pill =
-    `<g class="pill"><rect x="-22" y="-10" width="44" height="20" rx="10" fill="#0c0e13" stroke="currentColor" stroke-width="1.3"/>` +
-    `<path class="pill-fill" d="M0 -10 H12 a10 10 0 0 1 0 20 H0 Z" fill="currentColor"/></g>`;
+  const g = mctx.createLinearGradient(0, 170, 0, HH);
+  g.addColorStop(0, "#fff");
+  g.addColorStop(0.45, "#fff");
+  g.addColorStop(1, "#000");
+  mctx.fillStyle = g;
+  mctx.beginPath();
+  mctx.moveTo(60, 300);
+  mctx.bezierCurveTo(58, 262, 50, 238, 48, 214);
+  mctx.bezierCurveTo(46, 192, 52, 176, 66, 170);
+  mctx.lineTo(118, 170);
+  mctx.bezierCurveTo(132, 176, 138, 196, 135, 218);
+  mctx.bezierCurveTo(132, 244, 124, 270, 122, 300);
+  mctx.closePath();
+  mctx.fill();
 
-  const fingers = FINGERS.map(([x, a, c, L, k, w], i) =>
-    `<path class="cf" style="--x:${x}px;--a:${a}deg;--c:${c}deg;--i:${i}" d="${claw(L, k, w)}" fill="url(#${g})" ${rim}/>`
-  ).join("");
+  mctx.fillStyle = "#fff";
+  CLAWS.forEach(([x, a, c, L, k, w]) => drawClaw(x, 172, a, c, L, k, w, e));
   const [tx, ta, tc, tL, tk, tw] = THUMB;
-  const thumb =
-    `<path class="cf" style="--x:${tx}px;--y:214px;--a:${ta}deg;--c:${tc}deg;--i:4" d="${claw(tL, tk, tw)}" fill="url(#${g})" ${rim}/>`;
+  drawClaw(tx, 214, ta, tc, tL, tk, tw, e);
 
-  const body = palm + pill + fingers + thumb;
-  const wrap = mirror ? `<g transform="translate(200 0) scale(-1 1)">${body}</g>` : body;
-  return `<svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">${defs}${wrap}</svg>`;
+  const data = mctx.getImageData(0, 0, HW, HH).data;
+  const out = new Float32Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = Math.floor(c * CELL + CELL / 2);
+      const y = Math.floor(r * CELL + CELL / 2);
+      out[r * COLS + c] = data[(y * HW + x) * 4] / 255;
+    }
+  }
+  return out;
 }
 
-const hands = document.querySelectorAll(".hand");
-hands.forEach(el => {
-  el.innerHTML = handSVG(el.dataset.side);
-  el.addEventListener("click", () => el.classList.toggle("open"));
-});
-if (reduced) hands.forEach(el => el.classList.add("open"));
-else hands.forEach((el, i) => setTimeout(() => el.classList.add("open"), 400 + i * 500));
+const HANDS = [];
 
-fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
-  .then(r => r.json())
-  .then(d => {
-    const ul = document.getElementById("digest-list");
-    d.items.slice(0, 5).forEach(i => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = i.link; a.textContent = i.title; a.target = "_blank"; a.rel = "noopener";
-      li.append(a, " — " + i.summary);
-      ul.append(li);
+function makeHand(el) {
+  const side = el.dataset.side;
+  const cv = document.createElement("canvas");
+  cv.width = HW * 2; cv.height = HH * 2;
+  el.prepend(cv);
+
+  const hint = document.createElement("span");
+  hint.className = "hand-hint";
+  hint.textContent = side === "red" ? "red pill · нажми" : "blue pill · нажми";
+  el.append(hint);
+
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.setAttribute("aria-label", side === "red" ? "Выбрать красную таблетку" : "Выбрать синюю таблетку");
+
+  const n = COLS * ROWS;
+  const h = {
+    el, side, cv, ctx: cv.getContext("2d"),
+    hue: side === "red" ? 355 : 215,
+    mirror: side === "red",
+    e: 0, target: 0, lastE: -1, lum: null,
+    noise: Float32Array.from({ length: n }, () => Math.random()),
+    ch: Uint8Array.from({ length: n }, () => Math.floor(Math.random() * GLYPHS.length)),
+  };
+  HANDS.push(h);
+  return h;
+}
+
+function renderHand(h, t) {
+  h.e += (h.target - h.e) * (reduced ? 1 : 0.1);
+  if (Math.abs(h.target - h.e) < 0.003) h.e = h.target;
+  if (h.e !== h.lastE) { h.lum = sampleMask(h.mirror, h.e); h.lastE = h.e; }
+
+  const c = h.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, h.cv.width, h.cv.height);
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.font = `${CELL + 1}px monospace`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+
+  const pillOn = h.e > 0.6;
+  const pillAlpha = clamp((h.e - 0.6) / 0.4, 0, 1);
+  const pillY = 196 + Math.sin(t * 0.003) * 3;
+  const cos = Math.cos(35 * Math.PI / 180), sin = Math.sin(35 * Math.PI / 180);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let col = 0; col < COLS; col++) {
+      const i = r * COLS + col;
+      const lum = h.lum[i];
+      if (lum < 0.02) continue;
+      if (lum < 0.97 && h.noise[i] > lum) continue;
+
+      const x = col * CELL + CELL / 2;
+      const y = r * CELL + CELL / 2;
+      const d = Math.hypot(x - 90, y - 215);
+      const f = clamp((d - 40) / 75, 0, 1);
+
+      if (Math.random() < 0.05 + 0.12 * f) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+
+      if (pillOn) {
+        const ux = h.mirror ? HW - x : x;
+        const dx = ux - 90, dy = y - pillY;
+        const lx = dx * cos - dy * sin;
+        const ly = dx * sin + dy * cos;
+        const px = clamp(lx, -12, 12);
+        if (Math.hypot(lx - px, ly) <= 10) {
+          c.globalAlpha = pillAlpha;
+          c.fillStyle = lx > 0 ? `hsl(${h.hue},90%,62%)` : `hsl(${h.hue},45%,34%)`;
+          c.fillText(lx > 0 ? "▓" : GLYPHS[h.ch[i]], x, y);
+          c.globalAlpha = 1;
+          continue;
+        }
+      }
+
+      const wave = (Math.sin(t * 0.004 - d * 0.07) + 1) / 2;
+      let s = 12 + 68 * f;
+      let l = 20 + 34 * f + wave * 16 * (0.3 + f);
+      if (Math.random() < 0.015) { s = 70; l = 78; }
+      c.fillStyle = `hsl(${h.hue},${s}%,${l}%)`;
+      c.fillText(GLYPHS[h.ch[i]], x, y);
+    }
+  }
+}
+
+const handsBox = document.querySelector(".hands");
+if (handsBox) {
+  handsBox.removeAttribute("aria-hidden");
+  let focus = null;
+
+  function setFocus(side) {
+    focus = side;
+    document.body.dataset.focus = side || "";
+    HANDS.forEach(h => { h.target = !side || h.side === side ? 1 : 0; });
+  }
+
+  document.querySelectorAll(".hand").forEach((el, i) => {
+    const h = makeHand(el);
+    const toggle = () => setFocus(focus === h.side ? null : h.side);
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", ev => {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
     });
-  })
-  .catch(() => { document.getElementById("digest").hidden = true; });
+    if (reduced) h.target = 1;
+    else setTimeout(() => { if (!focus) h.target = 1; }, 400 + i * 500);
+  });
+
+  setInterval(() => {
+    if (document.hi
