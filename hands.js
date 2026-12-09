@@ -17,8 +17,9 @@
     const HOVER_DELAY = 150;     // мс до реакции на наведение
     const FLICKER_FINGER = 0.05; // шанс смены символа на пальцах за кадр
     const FLICKER_PALM = 0.02;   // то же для ладони
+    const PILL_FLICKER = 0.02;   // то же для пилюли
     const WAVE_SPEED = 0.0022;   // скорость волны свечения
-    const MAX_LIGHT = 56;        // потолок яркости символов
+    const MAX_LIGHT = 56;        // потолок яркости символов руки
     const IDLE_GAP = 110;        // мс между кадрами в покое
     const MOVE_GAP = 33;         // мс между кадрами при движении
 
@@ -40,11 +41,11 @@
     ];
     const FR = [0.42, 0.33, 0.25];
 
-    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 10, r: 6.5, tilt: 12 };
-    const TABLE = { x: 88, y: 292, rx: 38, ry: 3.5 };
+    // Пилюля из кода: PC — шаг мелкой сетки знаков, оттенок отличается от руки
+    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 11, r: 7, tilt: 12 };
+    const PC = 4.6;
     const MASK_STEPS = 40;
 
-    // состояние рук для звука + события ключевых моментов
     window.HAND_STATE = {};
     function emit(stage, side) {
       window.dispatchEvent(new CustomEvent("handstage", { detail: { stage: stage, side: side } }));
@@ -157,46 +158,34 @@
       return v;
     }
 
-    // Пилюля: двухцветная капсула со швом, бликом и объёмом
-    function drawPill(c, hue, cx, cy, half, r, rot, alpha) {
+    // Пилюля из знаков того же набора, что и рука, но другого оттенка
+    function drawPillCode(c, h, cx, cy, half, r, rot, alpha, visible) {
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      const nI = Math.ceil((half + r) / PC), nJ = Math.ceil(r / PC);
+      const span = half + r;
       c.save();
       c.globalAlpha = alpha;
-      c.translate(cx, cy);
-      c.rotate(rot);
+      c.font = (PC + 2.2) + "px monospace";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      for (let j = -nJ; j <= nJ; j++) {
+        for (let i = -nI; i <= nI; i++) {
+          const u = i * PC, v = j * PC;
+          const px = clamp(u, -half, half);
+          const d = Math.hypot(u - px, v);
+          if (d > r) continue;
+          const k = (j + 4) * 16 + (i + 8);
+          if (h.noise[(k * 7) % h.noise.length] > visible) continue;
+          if (Math.random() < PILL_FLICKER) h.pch[k] = Math.floor(Math.random() * GLYPHS.length);
 
-      c.beginPath();
-      c.moveTo(-half, -r);
-      c.lineTo(half, -r);
-      c.arc(half, 0, r, -Math.PI / 2, Math.PI / 2);
-      c.lineTo(-half, r);
-      c.arc(-half, 0, r, Math.PI / 2, Math.PI * 1.5);
-      c.closePath();
-
-      c.save();
-      c.clip();
-      c.fillStyle = hsl(hue, 78, 48);
-      c.fillRect(-half - r, -r, half + r, 2 * r);
-      c.fillStyle = hsl(hue, 22, 84);
-      c.fillRect(0, -r, half + r, 2 * r);
-      const g = c.createLinearGradient(0, -r, 0, r);
-      g.addColorStop(0, "rgba(255,255,255,.4)");
-      g.addColorStop(0.45, "rgba(255,255,255,0)");
-      g.addColorStop(1, "rgba(0,0,0,.4)");
-      c.fillStyle = g;
-      c.fillRect(-half - r, -r, 2 * (half + r), 2 * r);
-      c.restore();
-
-      c.strokeStyle = "rgba(0,0,0,.35)";
-      c.lineWidth = 0.7;
-      c.beginPath();
-      c.moveTo(0, -r);
-      c.lineTo(0, r);
-      c.stroke();
-
-      c.strokeStyle = hsl(hue, 55, 20);
-      c.lineWidth = 0.8;
-      c.stroke();
-
+          let g = (u / span + 1) / 2;
+          if (h.mirror) g = 1 - g;
+          const edge = clamp((r - d) / PC, 0, 1);
+          const l = 60 - 16 * g - 12 * (1 - edge);
+          c.fillStyle = hsl(h.pillHue, 80, l);
+          c.fillText(GLYPHS[h.pch[k]], cx + u * cr - v * sr, cy + u * sr + v * cr);
+        }
+      }
       c.restore();
     }
 
@@ -222,12 +211,14 @@
       const h = {
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
+        pillHue: side === "red" ? 26 : 186,
         mirror: side === "red",
         rise: 0, curl: 0, vR: 0, vC: 0, mcache: [], pullPx: null,
         hoverSince: null, sel: false, dim: false,
         visible: true, lastDraw: 0,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
         ch: Uint8Array.from({ length: n }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
+        pch: Uint8Array.from({ length: 144 }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
       };
       HANDS.push(h);
       return h;
@@ -294,7 +285,6 @@
       h.vR = (h.rise - r0) / d;
       h.vC = (h.curl - c0) / d;
 
-      // ключевые моменты для звука
       if (h.sel && r0 < 0.98 && h.rise >= 0.98) emit("catch", h.side);
       if (h.sel && c0 < 0.55 && h.curl >= 0.55) emit("squeeze", h.side);
       if (h.sel && c0 < 0.98 && h.curl >= 0.98) emit("clench", h.side);
@@ -325,24 +315,12 @@
       const pScale = 1 - 0.25 * ec;
       const pHalf = PILL.half * pScale;
       const pR = PILL.r * pScale;
-      const pillAlpha = (h.dim ? 0.28 : (0.7 + 0.3 * er) * (1 - 0.65 * ec))
-        * (ec > 0.5 ? 0.75 + 0.25 * Math.sin(t * 0.003) : 1);
       const tilt = PILL.tilt * RAD;
       const cos = Math.cos(tilt), sin = Math.sin(tilt);
-
-      // пилюля рисуется под рукой, пальцы закрывают её частично
-      drawPill(
-        c, h.hue,
-        h.mirror ? HW - pillX : pillX, pillY,
-        pHalf, pR,
-        h.mirror ? tilt : -tilt,
-        pillAlpha
-      );
 
       c.font = (CELL + 1) + "px monospace";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      const haloCol = hsl(h.hue, 70, 55);
 
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
@@ -351,53 +329,51 @@
           const y = r * CELL + CELL / 2;
 
           const lum = M.lum[i];
-          if (lum >= 0.02 && !(lum < 0.97 && h.noise[i] > lum)) {
-            const isFinger = M.fing[i] > 0.5;
-            if (Math.random() < (isFinger ? FLICKER_FINGER : FLICKER_PALM)) {
-              h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
-            }
+          if (lum < 0.02 || (lum < 0.97 && h.noise[i] > lum)) continue;
 
-            let cf;
-            if (isFinger) {
-              cf = 0.3 + 0.7 * M.seg[i] + (h.noise[i] - 0.5) * 0.06;
-            } else {
-              const u = clamp((y - 30) / (KNUCKLE_Y - 30), 0, 1);
-              cf = 0.33 * smooth(u);
-            }
-            cf = clamp(cf, 0, 1);
-
-            const wave = (Math.sin(t * WAVE_SPEED - y * 0.05) + 1) / 2;
-            const s = 10 + 70 * cf;
-            const l = Math.min(MAX_LIGHT, 15 + 34 * cf + wave * (7 + 8 * cf) + 5 * ec * cf);
-            c.fillStyle = hsl(h.hue, s, l);
-            c.fillText(GLYPHS[h.ch[i]], x, y);
-            continue;
-          }
-
-          // слабое свечение вокруг сжатой пилюли
-          if (ec > 0.3 && h.noise[i] < 0.35) {
+          // пока пилюля не в кулаке, она закрывает знаки руки за собой
+          if (ec < 0.5) {
             const ux = h.mirror ? HW - x : x;
             const dx = ux - pillX, dy = y - pillY;
             const lx = dx * cos - dy * sin;
             const ly = dx * sin + dy * cos;
             const px = clamp(lx, -pHalf, pHalf);
-            if (Math.hypot(lx - px, ly) <= pR + 6) {
-              const flick = 0.5 + 0.5 * Math.sin(t * 0.003 + i * 1.7);
-              c.globalAlpha = 0.25 * ec * flick;
-              c.fillStyle = haloCol;
-              c.fillText(GLYPHS[h.ch[i]], x, y);
-              c.globalAlpha = 1;
-              continue;
-            }
+            if (Math.hypot(lx - px, ly) <= pR + 1) continue;
           }
 
-          const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
-          if (tx * tx + ty * ty <= 1 && h.noise[i] < 0.7 && er < 0.5) {
-            c.fillStyle = hsl(h.hue, 30, 16 + 8 * (1 - Math.abs(tx)));
-            c.fillText(h.noise[i] < 0.35 ? "·" : "-", x, y);
+          const isFinger = M.fing[i] > 0.5;
+          if (Math.random() < (isFinger ? FLICKER_FINGER : FLICKER_PALM)) {
+            h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
           }
+
+          let cf;
+          if (isFinger) {
+            cf = 0.3 + 0.7 * M.seg[i] + (h.noise[i] - 0.5) * 0.06;
+          } else {
+            const u = clamp((y - 30) / (KNUCKLE_Y - 30), 0, 1);
+            cf = 0.33 * smooth(u);
+          }
+          cf = clamp(cf, 0, 1);
+
+          const wave = (Math.sin(t * WAVE_SPEED - y * 0.05) + 1) / 2;
+          const s = 10 + 70 * cf;
+          const l = Math.min(MAX_LIGHT, 15 + 34 * cf + wave * (7 + 8 * cf) + 5 * ec * cf);
+          c.fillStyle = hsl(h.hue, s, l);
+          c.fillText(GLYPHS[h.ch[i]], x, y);
         }
       }
+
+      // пилюля поверх руки; в кулаке остаётся бледной и разреженной
+      const pillAlpha = (h.dim ? 0.3 : (0.8 + 0.2 * er) * (1 - 0.65 * ec))
+        * (ec > 0.5 ? 0.75 + 0.25 * Math.sin(t * 0.003) : 1);
+      drawPillCode(
+        c, h,
+        h.mirror ? HW - pillX : pillX, pillY,
+        pHalf, pR,
+        h.mirror ? tilt : -tilt,
+        pillAlpha,
+        1 - 0.4 * ec
+      );
     }
 
     handsBox.removeAttribute("aria-hidden");
