@@ -292,3 +292,84 @@ a.tk-item:hover{color:var(--text)}
   .tk-view{overflow-x:auto;-webkit-mask-image:none;mask-image:none}
   .hand,.side,.hand canvas{transition:none}
 }
+
+/* ===== 11. Контакты (лилия) и звук (панель) ===== */
+.bar{overflow:visible}
+.bar-ctl{margin-left:0;padding-left:0;border-left:0}
+
+/* кнопка контактов в панели */
+.bar-contact{color:var(--text)}
+.bar-contact .ico{font-size:13px;line-height:1;color:#a68be0}
+.bar-contact:hover{border-color:var(--purple)}
+
+/* кнопка звука с эквалайзером */
+.snd-btn{gap:7px;padding:0 9px}
+.snd-ico{width:15px;height:15px;flex:none}
+.snd-btn[data-on="1"]{color:#e6eaef;border-color:#5b6572}
+.snd-btn[data-on="0"] .w{display:none}
+.snd-btn[data-on="1"] .x{display:none}
+.eq{display:inline-block;min-width:4ch;font-size:11px;line-height:1;letter-spacing:0;color:var(--muted);transform:translateY(1px)}
+.eq.live{color:var(--blue-bright)}
+.snd-btn[data-on="0"] .eq{opacity:.35}
+
+/* панель настроек звука */
+.snd-panel{
+  position:absolute;right:8px;bottom:calc(100% + 8px);
+  width:min(300px,calc(100vw - 16px));padding:12px 14px;
+  background:rgba(10,12,18,.97);border:1px solid #2b3340;border-top:2px solid var(--purple);
+  font-size:12px;
+  opacity:0;visibility:hidden;transform:translateY(6px);
+  transition:opacity .2s,transform .2s,visibility 0s .2s;
+}
+.snd-panel.open{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .2s,visibility 0s}
+.snd-title{margin-bottom:8px;font-size:10px;font-weight:600;letter-spacing:.16em;color:var(--muted)}
+.snd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
+.snd-l{color:#c3cbd5}
+.snd-t{
+  min-width:66px;height:28px;padding:0 10px;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
+  font-size:11px;font-weight:600;letter-spacing:.08em;cursor:pointer;
+}
+.snd-t[data-on="1"]{color:#fff;border-color:var(--blue-bright);background:rgba(116,169,238,.14)}
+.snd-vol .snd-l{flex:none}
+.snd-range{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:28px;margin:0;background:transparent;cursor:pointer}
+.snd-range::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--red-bright),var(--purple),var(--blue-bright));opacity:.85}
+.snd-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;background:#e6eaef;border:2px solid var(--purple)}
+.snd-range::-moz-range-track{height:4px;background:linear-gradient(90deg,var(--red-bright),var(--purple),var(--blue-bright));opacity:.85}
+.snd-range::-moz-range-thumb{width:10px;height:10px;border-radius:0;background:#e6eaef;border:2px solid var(--purple)}
+.snd-pct{flex:none;width:40px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* блок «Контакты» с лилией */
+.contact{position:relative;z-index:1;max-width:860px;margin:56px auto 0;padding:0 14px;text-align:center}
+.contact h2{margin:0 0 14px;font:600 14px/1.2 var(--font-display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.lily{display:block;width:100%;max-width:200px;margin:0 auto;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.lily canvas{display:block;width:100%;height:auto;opacity:.92;transition:opacity .4s}
+.lily:hover canvas,.lily:focus-visible canvas{opacity:1}
+.lily:focus-visible{outline:1px dashed var(--purple);outline-offset:4px}
+.lily-hint{display:block;margin-top:4px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#9a82d4}
+
+.contact-list{
+  list-style:none;margin:14px auto 0;padding:0 4px;max-width:440px;
+  text-align:left;font-size:13px;
+  max-height:0;overflow:hidden;opacity:0;visibility:hidden;
+  transition:max-height .6s var(--ease),opacity .5s,visibility 0s .6s;
+}
+.contact.open .contact-list{
+  max-height:220px;opacity:1;visibility:visible;
+  transition:max-height .6s var(--ease),opacity .5s,visibility 0s;
+}
+.contact-list li{display:flex;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ck{flex:none;width:76px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--purple)}
+.ck::before{content:"> ";opacity:.6}
+.cv{color:#dfe4ea;word-break:break-all}
+.ck-copy{
+  margin-left:auto;flex:none;height:24px;padding:0 8px;
+  border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
+  font-size:10px;font-weight:600;letter-spacing:.06em;cursor:pointer;
+}
+.ck-copy:hover{color:#fff;border-color:var(--purple)}
+
+@media (min-width:900px){
+  .snd-panel{right:18px;font-size:13px}
+  .contact{margin-top:72px}
+}
