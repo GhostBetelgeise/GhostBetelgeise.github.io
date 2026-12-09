@@ -11,8 +11,9 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
+    const ONLY_DESKTOP = true; // false: шифровать и на телефоне
 
-    // Строка терминала (везде)
+    // Строка терминала
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
@@ -44,7 +45,7 @@
       })();
     }
 
-    // Лента новостей (внизу, везде)
+    // Лента новостей
     const FALLBACK = [
       { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
       { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
@@ -87,6 +88,71 @@
         buildTicker(items.length ? items : FALLBACK);
       })
       .catch(function () { buildTicker(FALLBACK); });
+
+    // Шифрование текста сжатой стороны
+    const CIPHER = "0123456789ABCDEF#$%&*+=<>/\\|{}[]░▒▓";
+    const rc = function () { return CIPHER[Math.floor(Math.random() * CIPHER.length)]; };
+
+    function makeEnc(side) {
+      const root = document.querySelector(".side." + side);
+      if (!root) return null;
+      const nodes = [];
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      let n;
+      while ((n = w.nextNode())) {
+        if (!/\S/.test(n.nodeValue)) continue;
+        if (n.parentElement && n.parentElement.closest("h2")) continue;
+        const orig = n.nodeValue;
+        nodes.push({
+          node: n, orig: orig,
+          th: Array.from({ length: orig.length }, function () { return Math.random(); }),
+          cur: Array.from({ length: orig.length }, rc),
+        });
+      }
+      return { root: root, nodes: nodes, prog: 0, target: 0, wasOn: false };
+    }
+
+    function renderEnc(e) {
+      e.nodes.forEach(function (o) {
+        let s = "";
+        for (let i = 0; i < o.orig.length; i++) {
+          const ch = o.orig[i];
+          if (/\s/.test(ch)) { s += ch; continue; }
+          if (o.th[i] < e.prog) {
+            if (Math.random() < 0.12) o.cur[i] = rc();
+            s += o.cur[i];
+          } else {
+            s += ch;
+          }
+        }
+        if (o.node.nodeValue !== s) o.node.nodeValue = s;
+      });
+    }
+
+    const encs = { red: makeEnc("red"), blue: makeEnc("blue") };
+
+    function syncEnc() {
+      const f = document.body.dataset.focus || "";
+      if (encs.red) encs.red.target = f === "blue" ? 1 : 0;
+      if (encs.blue) encs.blue.target = f === "red" ? 1 : 0;
+    }
+    new MutationObserver(syncEnc).observe(document.body, { attributes: true, attributeFilter: ["data-focus"] });
+    syncEnc();
+
+    setInterval(function () {
+      const active = (!ONLY_DESKTOP || mq.matches) && !reduced;
+      ["red", "blue"].forEach(function (k) {
+        const e = encs[k];
+        if (!e) return;
+        const target = active ? e.target : 0;
+        if (target > 0) e.root.classList.add("encrypted");
+        if (e.prog < target) e.prog = Math.min(target, e.prog + 0.06);
+        else if (e.prog > target) e.prog = Math.max(target, e.prog - 0.06);
+        if (e.prog > 0 || e.wasOn) renderEnc(e);
+        e.wasOn = e.prog > 0;
+        if (e.prog === 0 && target === 0) e.root.classList.remove("encrypted");
+      });
+    }, 40);
 
     // Клавиши ← → Esc (только ПК)
     addEventListener("keydown", function (e) {
