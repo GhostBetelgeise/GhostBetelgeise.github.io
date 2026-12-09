@@ -151,7 +151,7 @@
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
         mirror: side === "red",
-        rise: 0, curl: 0, lastCurl: -1, m: null,
+        rise: 0, curl: 0, lastCurl: -1, m: null, pullPx: null,
         hover: false, sel: false, dim: false,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
         ch: Uint8Array.from({ length: n }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
@@ -200,6 +200,15 @@
       const er = smooth(h.rise);
       const ec = smooth(h.curl);
       if (h.curl !== h.lastCurl) { h.m = sampleMask(h.mirror, ec); h.lastCurl = h.curl; }
+
+      // подтягиваем текст вверх, пока рука сжата
+      const pull = clamp((h.curl - 0.3) / 0.7, 0, 1);
+      const pullPx = -pull * 0.5 * h.cv.clientHeight;
+      if (h.pullPx !== pullPx) {
+        h.cv.style.marginBottom = pullPx.toFixed(1) + "px";
+        h.pullPx = pullPx;
+      }
+
       const M = h.m;
 
       const c = h.ctx;
@@ -276,7 +285,7 @@
           }
 
           const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
-          if (tx * tx + ty * ty <= 1 && h.noise[i] < 0.7) {
+          if (tx * tx + ty * ty <= 1 && h.noise[i] < 0.7 && er < 0.5) {
             c.fillStyle = "hsl(" + h.hue + ",30%," + (16 + 8 * (1 - Math.abs(tx))) + "%)";
             c.fillText(h.noise[i] < 0.35 ? "·" : "-", x, y);
           }
