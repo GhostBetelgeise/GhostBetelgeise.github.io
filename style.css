@@ -92,3 +92,8 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:var(
 .blue .pill-label{margin-right:-.25em}
 .blue h3{margin-right:-.2em}
 .red .pill-label{margin-left:0}
+
+/* Руки крупнее */
+.hand canvas{max-width:clamp(150px,46vw,300px)}
+body[data-focus="red"] .hand-red canvas,
+body[data-focus="blue"] .hand-blue canvas{max-width:clamp(200px,62vw,360px)}
