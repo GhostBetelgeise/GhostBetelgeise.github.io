@@ -211,7 +211,7 @@
       const h = {
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
-        pillHue: side === "red" ? 26 : 186,
+        pillHue: side === "red" ? 344 : 186,
         mirror: side === "red",
         rise: 0, curl: 0, vR: 0, vC: 0, mcache: [], pullPx: null,
         hoverSince: null, sel: false, dim: false,
