@@ -1,7 +1,7 @@
 /* ==========================================================
    Портфолио Red / Blue
    1 переменные · 2 база · 3 шапка · 4 руки · 5 колонки
-   6 выбор стороны · 7 дайджест и футер · 8 лента и панель
+   6 выбор стороны · 7 дайджест и футер · 8 нижняя полоса
    9 экраны от 900px · 10 reduced-motion
    ========================================================== */
 
@@ -13,7 +13,7 @@
   --text:#cfd6de; --muted:#7d8794; --line:#222831;
   --font-display:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
   --font-text:"IBM Plex Mono","Courier New",monospace;
-  --dock-h:46px;
+  --bar-h:44px;
   --ease:cubic-bezier(.45,0,.2,1);
 }
 
@@ -23,7 +23,7 @@ html{-webkit-text-size-adjust:100%}
 body{
   --split:50%;
   margin:0;min-height:100vh;
-  padding-bottom:calc(var(--dock-h) + 44px);
+  padding-bottom:calc(var(--bar-h) + 16px);
   color:var(--text);
   font:15px/1.65 var(--font-text);
   background:
@@ -147,7 +147,6 @@ body:is([data-focus="red"],[data-focus="blue"]) .side h3::after{
   color:var(--accent);letter-spacing:0;
 }
 
-/* вытесненная сторона: на ПК её текст шифруется (desktop.js), цвета ниже */
 .side.red.encrypted{--enc:#8c4650}
 .side.blue.encrypted{--enc:#46678f}
 .side.encrypted :is(.lead,.tags li,.projects,.projects b,h3,a){color:var(--enc)}
@@ -162,43 +161,43 @@ body:is([data-focus="red"],[data-focus="blue"]) .side h3::after{
 #digest-list li{margin:10px 0}
 footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;font-size:12px;color:var(--muted)}
 
-/* 8. Лента новостей и нижняя панель */
+/* 8. Нижняя полоса: управление + бегущая строка */
 @keyframes ticker{to{transform:translateX(-50%)}}
 
-.ticker{
-  position:fixed;left:0;right:0;bottom:var(--dock-h);z-index:5;
-  overflow:hidden;white-space:nowrap;
-  background:rgba(7,9,13,.9);border-top:1px solid var(--line);
-  font-size:12px;letter-spacing:.06em;
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:7;
+  display:flex;align-items:stretch;height:var(--bar-h);
+  background:rgba(7,9,13,.96);border-top:1px solid var(--line);
 }
-.ticker-track{display:inline-block;padding:9px 0;animation:ticker 150s linear infinite;will-change:transform}
-.ticker:hover .ticker-track{animation-play-state:paused}
-.ticker a{margin:0 22px;color:var(--muted);text-decoration:none}
-.ticker a::before{content:"▸ ";color:var(--red)}
-.ticker a:nth-child(even)::before{color:var(--blue)}
-.ticker a:hover{color:var(--text)}
+.bar-ctl{
+  display:flex;align-items:center;gap:6px;flex:none;
+  padding:0 8px;border-right:1px solid var(--line);
+}
+.bar-news{
+  position:relative;flex:1;min-width:0;display:flex;align-items:center;
+  overflow:hidden;white-space:nowrap;font-size:12px;letter-spacing:.06em;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
+          mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
+}
+.ticker-track{display:inline-flex;flex:none;animation:ticker 150s linear infinite;will-change:transform}
+.bar-news:hover .ticker-track{animation-play-state:paused}
+.ticker-track a{margin:0 22px;color:var(--muted);text-decoration:none}
+.ticker-track a::before{content:"▸ ";color:var(--red)}
+.ticker-track a:nth-child(even)::before{color:var(--blue)}
+.ticker-track a:hover{color:var(--text)}
 
-.dock{
-  position:fixed;left:0;right:0;bottom:0;z-index:7;height:var(--dock-h);
-  display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;
-  background:rgba(7,9,13,.95);border-top:1px solid var(--line);
-}
-.dock-btn{
-  display:inline-flex;align-items:center;height:30px;padding:0 10px;
+.bar-btn{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;
   border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
-  font-size:10px;font-weight:600;letter-spacing:.06em;cursor:pointer;
+  font-size:10px;font-weight:600;letter-spacing:.06em;white-space:nowrap;cursor:pointer;
 }
-.dock-btn:hover{color:#fff;border-color:#4a525e}
-.dock-btn[data-on="1"]{color:#e6eaef;border-color:#5b6572}
-.dock-sfx::before,.dock-amb::before{
-  content:"";display:inline-block;width:6px;height:6px;margin-right:6px;
-  background:currentColor;opacity:.35;
-}
-.dock-sfx[data-on="1"]::before,.dock-amb[data-on="1"]::before{
-  opacity:1;background:var(--blue-bright);box-shadow:0 0 6px var(--blue-bright);
-}
-.dock-lang[data-on="1"]{color:#fff;border-color:var(--red-bright);box-shadow:0 0 0 1px var(--red-bright) inset}
-.dock-sep{width:1px;height:18px;background:var(--line)}
+.bar-btn:hover{color:#fff;border-color:#4a525e}
+.bar-btn[data-on="1"]{color:#e6eaef;border-color:#5b6572}
+.bar-dot{width:6px;height:6px;background:currentColor;opacity:.35}
+.bar-btn[data-on="1"] .bar-dot{opacity:1;background:var(--blue-bright);box-shadow:0 0 6px var(--blue-bright)}
+.bar-lang b{font-weight:600;opacity:.4}
+.bar-lang b.on{opacity:1;color:#fff}
+.bar-lang i{font-style:normal;opacity:.4}
 
 /* Телефон: сжатая сторона остаётся читаемой */
 @media (max-width:700px){
@@ -215,7 +214,7 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;font-size:
 
 /* 9. Экраны от 900px */
 @media (min-width:900px){
-  :root{--dock-h:56px}
+  :root{--bar-h:52px}
   #rain{opacity:.24}
 
   .top{padding:44px 16px 12px}
@@ -241,9 +240,9 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;font-size:
   .projects li{margin:14px 0}
   .digest{max-width:1100px;padding:0 20px}
 
-  .dock{gap:12px}
-  .dock-btn{height:38px;padding:0 18px;font-size:12px}
-  .dock-sfx::before,.dock-amb::before{width:8px;height:8px;margin-right:8px}
+  .bar-ctl{gap:10px;padding:0 14px}
+  .bar-btn{height:34px;padding:0 14px;font-size:12px}
+  .bar-news{font-size:13px}
 }
 
 /* 10. Без анимаций по системной настройке */
