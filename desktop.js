@@ -8,49 +8,49 @@
 
   function banner(msg) {
     var d = document.createElement("div");
-    d.style.cssText = "position:fixed;left:0;right:0;bottom:40px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:110px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
     d.textContent = "desktop.js: " + msg;
     document.body.appendChild(d);
   }
 
   try {
+    const I = window.I18N || { t: function (k) { return k; } };
     const mq = matchMedia("(min-width:900px)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
     const ONLY_DESKTOP = false;
 
+    // Строка терминала
+    let li = 0, ci = 0, del = false, out = null;
+    function getLines() {
+      return [I.t("t1"), I.t("t2"), I.t("t3"), touch ? I.t("hTouch") : I.t("hDesk")];
+    }
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
       term.innerHTML = '<span class="term-prompt">$</span> <span class="term-text"></span><span class="term-cursor">▌</span>';
       top.append(term);
-      const out = term.querySelector(".term-text");
-      const lines = [
-        "whoami → аналитик SOC",
-        "mode → red & blue",
-        "focus → detection engineering",
-        touch ? "hint → нажми на руку, чтобы выбрать"
-              : "hint → ← / → выбрать, Esc — сброс",
-      ];
-      let li = 0, ci = 0, del = false;
+      out = term.querySelector(".term-text");
       (function tick() {
+        const lines = getLines();
         if (reduced) { out.textContent = lines[0]; return; }
-        const line = lines[li];
+        const line = lines[li % lines.length];
         if (!del) {
           ci++;
           out.textContent = line.slice(0, ci);
-          if (ci === line.length) { del = true; setTimeout(tick, 2200); return; }
+          if (ci >= line.length) { del = true; setTimeout(tick, 2200); return; }
           setTimeout(tick, 45);
         } else {
           ci--;
-          out.textContent = line.slice(0, ci);
-          if (ci === 0) { del = false; li = (li + 1) % lines.length; setTimeout(tick, 300); return; }
+          out.textContent = line.slice(0, Math.max(ci, 0));
+          if (ci <= 0) { del = false; li = (li + 1) % lines.length; setTimeout(tick, 300); return; }
           setTimeout(tick, 22);
         }
       })();
     }
 
+    // Лента новостей (в нижней панели)
     const FALLBACK = [
       { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
       { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
@@ -70,7 +70,7 @@
       while (list.length < 8) list = list.concat(items);
       const bar = document.createElement("div");
       bar.className = "ticker";
-      bar.setAttribute("aria-label", "Лента новостей ИБ");
+      bar.setAttribute("aria-label", I.t("tickerAria"));
       const track = document.createElement("div");
       track.className = "ticker-track";
       for (let n = 0; n < 2; n++) {
@@ -83,7 +83,7 @@
         });
       }
       bar.append(track);
-      document.body.appendChild(bar);
+      (window.getDock ? window.getDock() : document.body).appendChild(bar);
     }
 
     fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
@@ -144,6 +144,26 @@
     new MutationObserver(syncEnc).observe(document.body, { attributes: true, attributeFilter: ["data-focus"] });
     syncEnc();
 
+    // смена языка: сначала возвращаем настоящий текст, потом пересобираем шифр
+    document.addEventListener("langbefore", function () {
+      ["red", "blue"].forEach(function (k) {
+        const e = encs[k];
+        if (e) { e.prog = 0; renderEnc(e, false); }
+      });
+    });
+    document.addEventListener("langchange", function () {
+      encs.red = makeEnc("red");
+      encs.blue = makeEnc("blue");
+      syncEnc();
+      ["red", "blue"].forEach(function (k) {
+        if (encs[k]) encs[k].prog = encs[k].target;
+      });
+      li = 0; ci = 0; del = false;
+      if (out) out.textContent = "";
+      const tk = document.querySelector(".ticker");
+      if (tk) tk.setAttribute("aria-label", I.t("tickerAria"));
+    });
+
     setInterval(function () {
       if (document.hidden) return;
       const active = !ONLY_DESKTOP || mq.matches;
@@ -182,7 +202,6 @@
       }
     });
 
-    // Параллакс: одно обновление за кадр
     const hands = document.querySelector(".hands");
     if (hands && !reduced) {
       let tx = 0, ty = 0, pending = false;
@@ -202,7 +221,7 @@
 
     // Звук
     var sc = document.createElement("script");
-    sc.src = "sound.js?v=4";
+    sc.src = "sound.js?v=5";
     document.body.appendChild(sc);
   } catch (err) {
     banner(err && err.message ? err.message : err);
