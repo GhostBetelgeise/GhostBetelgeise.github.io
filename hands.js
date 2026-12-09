@@ -9,7 +9,7 @@
 
   try {
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const HW = 180, HH = 306, CELL = 5;
+    const HW = 180, HH = 306, CELL = 7;
     const COLS = Math.floor(HW / CELL), ROWS = Math.floor(HH / CELL);
     const GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -29,7 +29,7 @@
     ];
     const FR = [0.42, 0.33, 0.25];
 
-    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 7, r: 5, tilt: 12 };
+    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 8, r: 5,5 tilt: 12 };
     const TABLE = { x: 88, y: 292, rx: 38, ry: 3.5 };
 
     const mask = document.createElement("canvas");
