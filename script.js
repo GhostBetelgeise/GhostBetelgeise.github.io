@@ -3,23 +3,28 @@ const ctx = canvas.getContext("2d");
 const chars = "01アイウエオカキクケコサシスセソ<>/{}#$%";
 const size = 16;
 let drops = [];
+let colors = [];
 
 function resize() {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
-  drops = Array(Math.floor(canvas.width / size)).fill(0).map(() => Math.random() * canvas.height / size);
+  const cols = Math.floor(canvas.width / size);
+  drops = Array(cols).fill(0).map(() => Math.random() * canvas.height / size);
+  colors = Array(cols).fill(0).map((_, i) => {
+    const t = i / Math.max(cols - 1, 1);
+    return `hsl(${355 - t * 140}, 100%, 60%)`;
+  });
 }
 resize();
 addEventListener("resize", resize);
 
 function draw() {
-  ctx.fillStyle = "rgba(5,7,10,.12)";
+  ctx.fillStyle = "rgba(20,8,36,.14)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = size + "px monospace";
   drops.forEach((y, i) => {
-    const x = i * size;
-    ctx.fillStyle = x < canvas.width / 2 ? "#ff2b3d" : "#2b8cff";
-    ctx.fillText(chars[Math.floor(Math.random() * chars.length)], x, y * size);
+    ctx.fillStyle = colors[i];
+    ctx.fillText(chars[Math.floor(Math.random() * chars.length)], i * size, y * size);
     drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
   });
 }
