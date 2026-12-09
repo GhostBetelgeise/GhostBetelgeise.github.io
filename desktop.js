@@ -1,9 +1,9 @@
 (function () {
-  // Подключение пиксельного шрифта
+  // Подключение шрифтов (все с полной кириллицей)
   try {
     var fl = document.createElement("link");
     fl.rel = "stylesheet";
-    fl.href = "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap";
+    fl.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Tiny5&family=JetBrains+Mono:wght@400;700&display=swap";
     document.head.appendChild(fl);
   } catch (e) {}
 
@@ -19,7 +19,7 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
-    const ONLY_DESKTOP = true; // false: шифровать и на телефоне
+    const ONLY_DESKTOP = false; // true: шифровать только на ПК
 
     // Строка терминала
     if (top) {
@@ -120,7 +120,6 @@
       return { root: root, nodes: nodes, prog: 0, target: 0, frozenFor: null };
     }
 
-    // flicker=true: символы меняются во время перехода; false: фиксированная строка
     function renderEnc(e, flicker) {
       e.nodes.forEach(function (o) {
         let s = "";
@@ -149,22 +148,21 @@
     syncEnc();
 
     setInterval(function () {
-      const active = (!ONLY_DESKTOP || mq.matches) && !reduced;
+      const active = !ONLY_DESKTOP || mq.matches;
       ["red", "blue"].forEach(function (k) {
         const e = encs[k];
         if (!e) return;
         const target = active ? e.target : 0;
         if (target > 0) e.root.classList.add("encrypted");
 
-        if (e.prog < target) e.prog = Math.min(target, e.prog + 0.06);
+        if (reduced) e.prog = target;
+        else if (e.prog < target) e.prog = Math.min(target, e.prog + 0.06);
         else if (e.prog > target) e.prog = Math.max(target, e.prog - 0.06);
 
         if (e.prog !== target) {
-          // идёт переход: символы мерцают
           renderEnc(e, true);
           e.frozenFor = null;
         } else if (e.frozenFor !== target) {
-          // переход закончен: фиксируем итоговый вид
           renderEnc(e, false);
           e.frozenFor = target;
           if (target === 0) e.root.classList.remove("encrypted");
