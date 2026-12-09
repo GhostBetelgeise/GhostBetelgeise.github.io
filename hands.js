@@ -18,8 +18,6 @@
 
     const KNUCKLE_Y = 126;
 
-    // Пальцы: центр основания, веер в раскрытом виде, длина, полуширина,
-    // сторона схождения, порядок сжатия
     const FINGERS = [
       { x: 59,  y: KNUCKLE_Y, fan: -16, L: 78,  w: 6, s: 1,  order: 0 },
       { x: 76,  y: KNUCKLE_Y, fan: -6,  L: 104, w: 7, s: 1,  order: 1 },
@@ -29,7 +27,7 @@
     ];
     const FR = [0.42, 0.33, 0.25];
 
-    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 8, r: 5,5 tilt: 12 };
+    const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 8, r: 5.5, tilt: 12 };
     const TABLE = { x: 88, y: 292, rx: 38, ry: 3.5 };
 
     const mask = document.createElement("canvas");
@@ -37,7 +35,6 @@
     mask.height = HH;
     const mctx = mask.getContext("2d", { willReadFrequently: true });
 
-    // Сегмент пальца: R=255, G=0, B кодирует положение вдоль пальца (плавный градиент)
     function segGrad(x0, y0, w0, x1, y1, w1, b0, b1, mw) {
       const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
@@ -58,7 +55,6 @@
       mctx.fill();
     }
 
-    // k: 0 = рука раскрыта, 1 = кулак
     function drawFinger(f, k) {
       const Bs = [10, 90, 170, 255];
       const ws = [f.w, f.w * 0.9, f.w * 0.75, f.w * 0.2];
@@ -78,7 +74,6 @@
         return;
       }
 
-      // сгибание «на зрителя»: суммарные углы сустава (0 = прямой палец)
       const e = smooth(clamp(k * 1.45 - 0.15 * f.order, 0, 1));
       const A = [95 * e, 8 + 187 * e, 16 + 259 * e];
       const psi = (f.fan * (1 - e) - f.s * 14 * e) * RAD;
@@ -99,7 +94,6 @@
       mctx.fillRect(0, 0, HW, HH);
       if (mirror) mctx.setTransform(-1, 0, 0, 1, HW, 0);
 
-      // узкая ладонь и предплечье; запястье растворяется у верхнего края
       const g = mctx.createLinearGradient(0, 0, 0, 60);
       g.addColorStop(0, "#000");
       g.addColorStop(1, "#fff");
@@ -239,7 +233,6 @@
           const px = clamp(lx, -pHalf, pHalf);
           const dist = Math.hypot(lx - px, ly);
 
-          // пилюля (поверх руки; в кулаке видна только часть символов)
           if (dist <= pR && h.noise[i] <= visible) {
             if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
             const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.008 + i) : 1;
@@ -250,7 +243,6 @@
             continue;
           }
 
-          // рука: плавная градация цвета от запястья к когтям
           const lum = M.lum[i];
           if (lum >= 0.02 && !(lum < 0.97 && h.noise[i] > lum)) {
             const isFinger = M.fing[i] > 0.5;
@@ -274,7 +266,6 @@
             continue;
           }
 
-          // слабое свечение вокруг сжатой пилюли
           if (ec > 0.3 && dist <= pR + 6 && h.noise[i] < 0.35) {
             const flick = 0.5 + 0.5 * Math.sin(t * 0.006 + i * 1.7);
             c.globalAlpha = 0.28 * ec * flick;
@@ -284,7 +275,6 @@
             continue;
           }
 
-          // «стол»
           const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
           if (tx * tx + ty * ty <= 1 && h.noise[i] < 0.7) {
             c.fillStyle = "hsl(" + h.hue + ",30%," + (16 + 8 * (1 - Math.abs(tx))) + "%)";
