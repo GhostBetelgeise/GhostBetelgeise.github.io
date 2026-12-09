@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@600&family=IBM+Plex+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -63,14 +63,29 @@
   <a href="https://ghostbetelgeise.github.io/cyber-digest/">Весь дайджест и архив</a>
 </section>
 
-<footer>
-  <a href="https://t.me/Ilin_sec">Telegram</a>
-  <a href="mailto:ilin.sec@yandex.ru">Почта</a>
-  <a href="https://github.com/GhostBetelgeise">GitHub</a>
-</footer>
+<noscript>
+  <footer>
+    <a href="https://t.me/Ilin_sec">Telegram</a>
+    <a href="mailto:ilin.sec@yandex.ru">Почта</a>
+    <a href="https://github.com/GhostBetelgeise">GitHub</a>
+  </footer>
+</noscript>
 
-<script src="script.js?v=6"></script>
-<script src="hands.js?v=6"></script>
-<script src="desktop.js?v=6"></script>
+<script>
+// Отладка: открой сайт с #debug в адресе, и ошибки покажутся плашкой
+if (location.hash === "#debug") {
+  window.addEventListener("error", function (e) {
+    var d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:60px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.textContent = "JS: " + e.message + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")";
+    document.body.appendChild(d);
+  });
+}
+</script>
+<script src="script.js?v=10"></script>
+<script src="hands.js?v=10"></script>
+<script src="desktop.js?v=10"></script>
+<script src="ticker.js?v=10"></script>
+<script src="sound.js?v=10"></script>
 </body>
 </html>
