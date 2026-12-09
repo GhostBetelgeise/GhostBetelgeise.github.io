@@ -1,200 +1,165 @@
 (function () {
-  var root = document.getElementById("contact");
+  "use strict";
+
+  const root = document.getElementById("contact");
   if (!root || document.getElementById("tc")) return;
 
-  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var getLang = function () { return window.getLang ? window.getLang() : "ru"; };
-  var MAIL = "ilin.sec@yandex.ru";
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const mail = "ilin.sec@yandex.ru";
 
-  /* ---------- 1. Убираем прежние версии с лилией ---------- */
-  ["lily", "lily2", "contact-list"].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  });
-  var barBtn = document.getElementById("bar-contact");
-  if (barBtn) {
-    var fresh = barBtn.cloneNode(true);
-    barBtn.parentNode.replaceChild(fresh, barBtn);
-    barBtn = fresh;
-    var ico = barBtn.querySelector(".ico");
-    if (ico) ico.textContent = "@";
-  }
-
-  /* ---------- 2. Стили ---------- */
-  var css = `
-.tc{
-  width:fit-content;max-width:100%;margin:6px auto 0;text-align:left;
-  min-height:calc(3 * 1.9em);
-  font-size:clamp(12px,3.6vw,15px);line-height:1.9;color:var(--muted);
-}
-.tc-line{white-space:nowrap}
-.tc-k{display:inline-block;min-width:9ch;color:var(--purple)}
-.tc-a{display:inline-block;margin:0 .7em;color:var(--muted)}
-.tc-v{color:#dfe4ea;text-decoration:underline;text-decoration-color:#4a525e;text-underline-offset:3px}
-.tc-v:hover,.tc-v:focus-visible{color:#fff;text-decoration-color:currentColor;outline:none}
-.tc-cursor{margin-left:2px;color:var(--text);animation:tcblink 1s steps(2) infinite}
-@keyframes tcblink{50%{opacity:0}}
-.tc-copy{
-  -webkit-appearance:none;appearance:none;
-  margin-left:10px;padding:0;border:0;background:none;
-  font:inherit;font-size:.8em;color:var(--muted);cursor:pointer;
-}
-.tc-copy::before{content:"["}
-.tc-copy::after{content:"]"}
-.tc-copy:hover,.tc-copy:focus-visible{color:#fff;outline:none}
-@media (prefers-reduced-motion:reduce){.tc-cursor{animation:none}}
-`;
-  var st = document.createElement("style");
-  st.id = "tc-css";
-  st.textContent = css;
-  document.head.appendChild(st);
-
-  /* ---------- 3. Разметка ---------- */
-  var T = {
-    ru: { copy: "копировать", copied: "✓ скопировано", bar: "КОНТАКТЫ", barT: "Показать контакты" },
-    en: { copy: "copy", copied: "✓ copied", bar: "CONTACT", barT: "Show contact details" }
-  };
-
-  var LINES = [
-    { k: "telegram", v: "@Ilin_sec", href: "https://t.me/Ilin_sec", ext: true },
-    { k: "email", v: MAIL, href: "mailto:" + MAIL, ext: false, copy: true },
-    { k: "github", v: "GhostBetelgeise", href: "https://github.com/GhostBetelgeise", ext: true }
+  const contacts = [
+    { label: "telegram", value: "@Ilin_sec", href: "https://t.me/Ilin_sec", external: true },
+    { label: "email", value: mail, href: "mailto:" + mail },
+    { label: "github", value: "GhostBetelgeise", href: "https://github.com/GhostBetelgeise", external: true }
   ];
 
-  var box = document.createElement("div");
-  box.className = "tc";
-  box.id = "tc";
-  box.setAttribute("role", "group");
-  box.setAttribute("aria-label", "Contacts");
+  const text = {
+    ru: { copy: "Копировать", copied: "Скопировано", error: "Не удалось скопировать" },
+    en: { copy: "Copy", copied: "Copied", error: "Could not copy" }
+  };
 
-  var segs = [];
-  var copyBtn = null;
-  var cursor = document.createElement("span");
+  function words() {
+    return text[window.getLang && window.getLang()] || text.ru;
+  }
+
+  const box = document.createElement("div");
+  box.id = "tc";
+  box.className = "tc";
+
+  const cursor = document.createElement("span");
   cursor.className = "tc-cursor";
   cursor.setAttribute("aria-hidden", "true");
   cursor.textContent = "▌";
 
-  LINES.forEach(function (L, li) {
-    var line = document.createElement("div");
-    line.className = "tc-line";
-    var k = document.createElement("span"); k.className = "tc-k";
-    var a = document.createElement("span"); a.className = "tc-a";
-    var v = document.createElement("a"); v.className = "tc-v";
-    v.href = L.href;
-    v.setAttribute("aria-label", L.k + ": " + L.v);
-    if (L.ext) { v.target = "_blank"; v.rel = "noopener"; }
-    line.appendChild(k);
-    line.appendChild(a);
-    line.appendChild(v);
+  const status = document.createElement("span");
+  status.className = "tc-status";
+  status.setAttribute("role", "status");
 
-    var seg = { el: v, text: L.v };
-    if (L.copy) {
-      copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "tc-copy";
-      copyBtn.hidden = true;
-      line.appendChild(copyBtn);
-      seg.done = function () { copyBtn.hidden = false; };
+  const rows = contacts.map(function (contact) {
+    const line = document.createElement("div");
+    line.className = "tc-line";
+
+    const key = document.createElement("span");
+    key.className = "tc-k";
+
+    const arrow = document.createElement("span");
+    arrow.className = "tc-a";
+    arrow.setAttribute("aria-hidden", "true");
+
+    const value = document.createElement("a");
+    value.className = "tc-v";
+    value.href = contact.href;
+    value.hidden = true;
+    value.setAttribute("aria-label", contact.label + ": " + contact.value);
+    if (contact.external) {
+      value.target = "_blank";
+      value.rel = "noopener noreferrer";
     }
+
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "tc-copy";
+    copy.hidden = true;
+    copy.textContent = "⧉";
+
+    function labelCopy() {
+      const label = words().copy + ": " + contact.value;
+      copy.title = label;
+      copy.setAttribute("aria-label", label);
+    }
+
+    let timer;
+    labelCopy();
+    window.addEventListener("langchange", labelCopy);
+
+    copy.addEventListener("click", async function () {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(contact.value);
+        ok = true;
+      } catch (error) {
+        // Ссылка остаётся доступной, даже если браузер запретил копирование.
+      }
+
+      clearTimeout(timer);
+      const message = ok ? words().copied : words().error;
+      copy.textContent = ok ? "✓" : "!";
+      copy.title = message;
+      status.textContent = message + ": " + contact.value;
+
+      timer = setTimeout(function () {
+        copy.textContent = "⧉";
+        labelCopy();
+      }, 1200);
+    });
+
+    line.append(key, arrow, value, copy);
     box.appendChild(line);
 
-    segs.push({ el: k, text: L.k, newLine: li > 0 });
-    segs.push({ el: a, text: "→" });
-    segs.push(seg);
+    return { contact, line, key, arrow, value, copy };
   });
+
+  box.appendChild(status);
+
+  ["lily", "lily2", "contact-list"].forEach(function (id) {
+    const old = document.getElementById(id);
+    if (old && root.contains(old)) old.remove();
+  });
+
   root.appendChild(box);
 
-  /* ---------- 4. Тексты и копирование ---------- */
-  var copied = false, copyTimer = null;
-
-  function paint() {
-    var t = T[getLang()];
-    copyBtn.textContent = copied ? t.copied : t.copy;
-    if (barBtn) {
-      barBtn.querySelector(".bar-contact-t").textContent = t.bar;
-      barBtn.title = t.barT;
-    }
-  }
-  paint();
-  window.addEventListener("langchange", paint);
-
-  copyBtn.addEventListener("click", function () {
-    function done() {
-      copied = true;
-      paint();
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(function () { copied = false; paint(); }, 1800);
-    }
-    function fallback() {
-      try {
-        var ta = document.createElement("textarea");
-        ta.value = MAIL;
-        ta.style.cssText = "position:fixed;opacity:0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        done();
-      } catch (e) { location.href = "mailto:" + MAIL; }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(MAIL).then(done, fallback);
-    else fallback();
-  });
-
-  /* ---------- 5. Печать, как в терминале ---------- */
-  var started = false;
-
-  function fillAll() {
-    segs.forEach(function (s) {
-      s.el.textContent = s.text;
-      if (s.done) s.done();
+  function delay(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
     });
-    segs[segs.length - 1].el.after(cursor);
   }
 
-  function typeAll() {
-    var si = 0, ci = 0;
-    function step() {
-      var s = segs[si];
-      if (ci === 0) s.el.after(cursor);
-      ci++;
-      s.el.textContent = s.text.slice(0, ci);
-      var delay = 34 + Math.random() * 26;
-      if (ci >= s.text.length) {
-        si++;
-        ci = 0;
-        if (s.done) s.done();
-        var next = segs[si];
-        if (!next) return;
-        delay = next.newLine ? 420 : 110;
-      }
-      setTimeout(step, delay);
+  async function type(el, value) {
+    el.after(cursor);
+    for (let i = 1; i <= value.length; i++) {
+      if (reduced.matches) break;
+      el.textContent = value.slice(0, i);
+      await delay(24 + Math.random() * 18);
     }
-    step();
+    el.textContent = value;
   }
 
-  function start() {
+  let started = false;
+
+  async function start() {
     if (started) return;
     started = true;
-    if (reduced) fillAll();
-    else typeAll();
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+
+      if (reduced.matches) {
+        row.key.textContent = row.contact.label;
+        row.arrow.textContent = "→";
+        row.value.textContent = row.contact.value;
+        row.value.hidden = false;
+      } else {
+        await type(row.key, row.contact.label);
+        await type(row.arrow, "→");
+        row.value.hidden = false;
+        await type(row.value, row.contact.value);
+      }
+
+      row.copy.hidden = false;
+      if (i < rows.length - 1 && !reduced.matches) await delay(220);
+    }
+
+    cursor.remove();
   }
 
-  if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (en) {
-      if (!en[0].isIntersecting) return;
-      io.disconnect();
-      setTimeout(start, 250);
-    }, { threshold: 0.6 });
-    io.observe(box);
-  } else {
+  if (reduced.matches || !("IntersectionObserver" in window)) {
     start();
-  }
-
-  if (barBtn) {
-    barBtn.addEventListener("click", function () {
-      root.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
-      setTimeout(start, reduced ? 0 : 450);
+  } else {
+    const observer = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+      observer.disconnect();
+      start();
     });
+    observer.observe(box);
   }
 })();
