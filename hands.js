@@ -13,18 +13,19 @@
     const COLS = Math.floor(HW / CELL), ROWS = Math.floor(HH / CELL);
     const GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const smooth = (t) => t * t * (3 - 2 * t);
 
-    // x основания, угол раскрытой, угол сжатой, длина, изгиб внутрь, ширина
-    const CLAWS = [
-      [62, -24, 3, 70, 6, 9],
-      [78, -10, 1, 98, 4, 9],
-      [96, 4, 0, 108, -2, 9],
-      [113, 17, -1, 90, -6, 9],
+    // Пальцы: основание, веер, длина, ширина, сторона загиба внутрь
+    const FINGERS = [
+      { x: 62,  y: 128, fan: -20, L: 70,  w: 8, s: 1 },
+      { x: 78,  y: 128, fan: -8,  L: 98,  w: 8, s: 1 },
+      { x: 96,  y: 128, fan: 5,   L: 108, w: 8, s: -1 },
+      { x: 113, y: 128, fan: 16,  L: 90,  w: 8, s: -1 },
+      { x: 130, y: 86,  fan: 52,  L: 64,  w: 10, s: -1, thumb: true },
     ];
-    const THUMB = [130, 64, 35, 64, -4, 11];
-    const REACH = 0.22;
+    const FR = [0.42, 0.33, 0.25];
 
-    const PILL = { x: 90, y: 252, half: 18, r: 13, tilt: 12 };
+    const PILL = { x: 90, y0: 252, y1: 162, half: 18, r: 13, tilt: 12 };
     const TABLE = { x: 90, y: 276, rx: 54, ry: 5 };
 
     const mask = document.createElement("canvas");
@@ -32,34 +33,47 @@
     mask.height = HH;
     const mctx = mask.getContext("2d", { willReadFrequently: true });
 
-    function clawPath(L, k, w) {
+    function seg(x0, y0, w0, x1, y1, w1) {
+      const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
       mctx.beginPath();
-      mctx.moveTo(-w, 0);
-      mctx.bezierCurveTo(-w, -0.4 * L, -4 + k * 0.3, -0.75 * L, k, -L);
-      mctx.bezierCurveTo(4 + k * 0.6, -0.75 * L, w, -0.4 * L, w, 0);
+      mctx.moveTo(x0 + nx * w0, y0 + ny * w0);
+      mctx.lineTo(x1 + nx * w1, y1 + ny * w1);
+      mctx.lineTo(x1 - nx * w1, y1 - ny * w1);
+      mctx.lineTo(x0 - nx * w0, y0 - ny * w0);
       mctx.closePath();
-    }
-
-    function drawClaw(x, y, a, c, L, k, w, e) {
-      const ang = (c + (a - c) * e) * Math.PI / 180;
-      mctx.save();
-      mctx.translate(x, y);
-      mctx.rotate(ang);
-      mctx.scale(1, 1 + REACH * (1 - e));
-      clawPath(L, k, w);
       mctx.fill();
-      mctx.restore();
+      mctx.beginPath();
+      mctx.arc(x0, y0, w0, 0, Math.PI * 2);
+      mctx.fill();
     }
 
-    // e: 1 = рука раскрыта, 0 = когти сомкнуты вокруг пилюли
-    function sampleMask(mirror, e) {
+    // k: 0 = рука раскрыта, 1 = кулак
+    function drawFinger(f, k) {
+      const open = [f.fan, f.fan + f.s * 10, f.fan + f.s * 20];
+      const closed = f.thumb ? [-28, -75, -120] : [0, f.s * 110, f.s * 200];
+      const ws = [f.w, f.w * 0.85, f.w * 0.6, f.w * 0.15];
+      let px = f.x, py = f.y;
+      for (let j = 0; j < 3; j++) {
+        const a = (open[j] + (closed[j] - open[j]) * k) * Math.PI / 180;
+        const len = f.L * FR[j];
+        const nx = px + Math.sin(a) * len;
+        const ny = py + Math.cos(a) * len;
+        seg(px, py, ws[j], nx, ny, ws[j + 1]);
+        px = nx; py = ny;
+      }
+    }
+
+    function sampleMask(mirror, k) {
       mctx.setTransform(1, 0, 0, 1, 0, 0);
       mctx.fillStyle = "#000";
       mctx.fillRect(0, 0, HW, HH);
-      if (mirror) { mctx.translate(HW, 0); mctx.scale(-1, 1); }
+      if (mirror) mctx.setTransform(-1, 0, 0, 1, HW, 0);
+
+      // ладонь и предплечье (запястье растворяется у верхнего края)
+      mctx.save();
       mctx.translate(0, HH);
       mctx.scale(1, -1);
-
       const g = mctx.createLinearGradient(0, 170, 0, HH);
       g.addColorStop(0, "#fff");
       g.addColorStop(0.45, "#fff");
@@ -74,10 +88,10 @@
       mctx.bezierCurveTo(132, 244, 124, 270, 122, 300);
       mctx.closePath();
       mctx.fill();
+      mctx.restore();
 
       mctx.fillStyle = "#fff";
-      CLAWS.forEach(function (cl) { drawClaw(cl[0], 172, cl[1], cl[2], cl[3], cl[4], cl[5], e); });
-      drawClaw(THUMB[0], 214, THUMB[1], THUMB[2], THUMB[3], THUMB[4], THUMB[5], e);
+      FINGERS.forEach(function (f) { drawFinger(f, k); });
 
       const data = mctx.getImageData(0, 0, HW, HH).data;
       const out = new Float32Array(COLS * ROWS);
@@ -114,7 +128,8 @@
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
         mirror: side === "red",
-        e: 1, target: 1, lastE: -1, lum: null, hover: false, dim: false,
+        rise: 0, curl: 0, lastCurl: -1, lum: null,
+        hover: false, sel: false, dim: false,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
         ch: Uint8Array.from({ length: n }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
       };
@@ -124,12 +139,9 @@
 
     function applyTargets() {
       HANDS.forEach(function (h) {
-        const selected = focus === h.side;
-        h.dim = !!focus && !selected;
-        let grip = selected ? 1 : 0;
-        if (!selected && h.hover) grip = 0.55;
-        h.target = 1 - grip;
-        h.hintEl.textContent = selected ? h.side + " pill · выбрана"
+        h.sel = focus === h.side;
+        h.dim = !!focus && !h.sel;
+        h.hintEl.textContent = h.sel ? h.side + " pill · выбрана"
           : (h.dim ? "вернуть" : h.side + " pill · нажми");
       });
     }
@@ -140,12 +152,32 @@
       applyTargets();
     }
 
-    function renderHand(h, t) {
-      h.e += (h.target - h.e) * (reducedMotion ? 1 : 0.12);
-      if (Math.abs(h.target - h.e) < 0.003) h.e = h.target;
-      if (h.e !== h.lastE) { h.lum = sampleMask(h.mirror, h.e); h.lastE = h.e; }
+    function stepHand(h) {
+      const sR = reducedMotion ? 1 : 0.1;
+      const sC = reducedMotion ? 1 : 0.09;
+      const hoverOn = h.hover && !focus;
 
-      const grip = 1 - h.e;
+      let riseT = h.sel ? 1 : (hoverOn ? 0.4 : 0);
+      let curlT;
+      if (h.sel) {
+        curlT = 1;
+      } else {
+        curlT = hoverOn ? 0.25 : 0;
+        if (h.curl > curlT + 0.03) riseT = Math.max(riseT, h.rise);
+      }
+
+      h.rise += clamp(riseT - h.rise, -sR, sR);
+      if (h.sel && h.rise < 0.98) curlT = 0;
+      if (hoverOn && h.rise < 0.38) curlT = 0;
+      h.curl += clamp(curlT - h.curl, -sC, sC);
+    }
+
+    function renderHand(h, t) {
+      stepHand(h);
+      const er = smooth(h.rise);
+      const ec = smooth(h.curl);
+      if (h.curl !== h.lastCurl) { h.lum = sampleMask(h.mirror, ec); h.lastCurl = h.curl; }
+
       const c = h.ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, h.cv.width, h.cv.height);
@@ -154,11 +186,12 @@
       c.textAlign = "center";
       c.textBaseline = "middle";
 
-      const pillScale = 1 - 0.3 * grip;
-      const pHalf = PILL.half * pillScale;
-      const pR = PILL.r * pillScale;
-      const pillAlpha = h.dim ? 0.28 : 0.6 - 0.25 * grip;
-      const visible = 0.6 + 0.4 * (1 - grip);
+      const pillY = PILL.y0 + (PILL.y1 - PILL.y0) * er;
+      const pScale = 1 - 0.25 * ec;
+      const pHalf = PILL.half * pScale;
+      const pR = PILL.r * pScale;
+      const pillAlpha = h.dim ? 0.28 : (0.6 + 0.4 * er) * (1 - 0.6 * ec);
+      const visible = 1 - 0.4 * ec;
       const tilt = PILL.tilt * Math.PI / 180;
       const cos = Math.cos(tilt), sin = Math.sin(tilt);
 
@@ -168,7 +201,25 @@
           const x = col * CELL + CELL / 2;
           const y = r * CELL + CELL / 2;
 
-          // рука поверх пилюли
+          const ux = h.mirror ? HW - x : x;
+          const dx = ux - PILL.x, dy = y - pillY;
+          const lx = dx * cos - dy * sin;
+          const ly = dx * sin + dy * cos;
+          const px = clamp(lx, -pHalf, pHalf);
+          const dist = Math.hypot(lx - px, ly);
+
+          // пилюля (поверх руки; в кулаке видна только часть символов)
+          if (dist <= pR && h.noise[i] <= visible) {
+            if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
+            const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.008 + i) : 1;
+            c.globalAlpha = pillAlpha * flick;
+            c.fillStyle = lx > 0 ? "hsl(" + h.hue + ",90%,62%)" : "hsl(" + h.hue + ",45%,34%)";
+            c.fillText(lx > 0 && ec < 0.5 ? "▓" : GLYPHS[h.ch[i]], x, y);
+            c.globalAlpha = 1;
+            continue;
+          }
+
+          // рука
           const lum = h.lum[i];
           if (lum >= 0.02 && !(lum < 0.97 && h.noise[i] > lum)) {
             const d = Math.hypot(x - 90, y - 85);
@@ -176,38 +227,17 @@
             if (Math.random() < 0.05 + 0.12 * f) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
             const wave = (Math.sin(t * 0.004 - d * 0.07) + 1) / 2;
             let s = 12 + 68 * f;
-            let l = 20 + 34 * f + wave * 16 * (0.3 + f) + 10 * grip * f;
+            let l = 20 + 34 * f + wave * 16 * (0.3 + f) + 10 * ec * f;
             if (Math.random() < 0.015) { s = 70; l = 78; }
             c.fillStyle = "hsl(" + h.hue + "," + s + "%," + l + "%)";
             c.fillText(GLYPHS[h.ch[i]], x, y);
             continue;
           }
 
-          // пилюля
-          const ux = h.mirror ? HW - x : x;
-          const dx = ux - PILL.x, dy = y - PILL.y;
-          const lx = dx * cos - dy * sin;
-          const ly = dx * sin + dy * cos;
-          const px = clamp(lx, -pHalf, pHalf);
-          const dist = Math.hypot(lx - px, ly);
-
-          if (dist <= pR) {
-            if (h.noise[i] > visible) continue;
-            if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
-            const flick = 0.6 + 0.4 * Math.sin(t * 0.008 + i);
-            c.globalAlpha = pillAlpha * (grip > 0.5 ? flick : 1);
-            c.fillStyle = lx > 0
-              ? "hsl(" + h.hue + ",90%,62%)"
-              : "hsl(" + h.hue + ",45%,34%)";
-            c.fillText(lx > 0 && grip < 0.5 ? "▓" : GLYPHS[h.ch[i]], x, y);
-            c.globalAlpha = 1;
-            continue;
-          }
-
-          // слабое свечение вокруг схваченной пилюли
-          if (grip > 0.3 && dist <= pR + 10 && h.noise[i] < 0.4) {
+          // слабое свечение вокруг сжатой пилюли
+          if (ec > 0.3 && dist <= pR + 10 && h.noise[i] < 0.4) {
             const flick = 0.5 + 0.5 * Math.sin(t * 0.006 + i * 1.7);
-            c.globalAlpha = 0.28 * grip * flick;
+            c.globalAlpha = 0.28 * ec * flick;
             c.fillStyle = "hsl(" + h.hue + ",85%,60%)";
             c.fillText(GLYPHS[h.ch[i]], x, y);
             c.globalAlpha = 1;
@@ -234,9 +264,9 @@
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
       });
       el.addEventListener("pointerenter", function (ev) {
-        if (ev.pointerType === "mouse") { h.hover = true; applyTargets(); }
+        if (ev.pointerType === "mouse") h.hover = true;
       });
-      el.addEventListener("pointerleave", function () { h.hover = false; applyTargets(); });
+      el.addEventListener("pointerleave", function () { h.hover = false; });
     });
     applyTargets();
 
