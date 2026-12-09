@@ -1,7 +1,7 @@
 (function () {
   function banner(msg) {
     var d = document.createElement("div");
-    d.style.cssText = "position:fixed;left:0;right:0;bottom:calc(var(--dock-h) + 44px);z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:calc(var(--bar-h) + 8px);z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
     d.textContent = "desktop.js: " + msg;
     document.body.appendChild(d);
   }
@@ -11,6 +11,13 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
+
+    /* ---------- Нижняя полоса: управление + новости ---------- */
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.innerHTML = '<div class="bar-ctl" id="bar-ctl"></div><div class="bar-news" id="bar-news"></div>';
+    document.body.appendChild(bar);
+    const news = bar.querySelector(".bar-news");
 
     /* ---------- Язык ---------- */
     const TITLE = { ru: document.title, en: "Vladislav Ilin — SOC / Red & Blue" };
@@ -67,7 +74,7 @@
         if (!p) continue;
         if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName)) continue;
         if (encNodes.has(n)) continue;
-        if (p.closest(".ticker,.dock,.term")) continue;
+        if (p.closest(".bar,.term")) continue;
         if (n.__src === undefined) {
           if (!/\S/.test(n.nodeValue)) continue;
           n.__src = n.nodeValue;
@@ -77,7 +84,6 @@
       }
     }
 
-    // подписи на руках задаются в hands.js: переводим новые узлы
     const handsBox = document.querySelector(".hands");
     if (handsBox) {
       new MutationObserver(function (muts) {
@@ -139,7 +145,7 @@
       })();
     }
 
-    /* ---------- Лента новостей ---------- */
+    /* ---------- Бегущая строка ---------- */
     const FALLBACK = {
       ru: [
         { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
@@ -152,16 +158,12 @@
         { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
       ],
     };
-    let tickerBar = null, tickerIsFallback = false;
+    let tickerIsFallback = true;
 
     function buildTicker(items, isFallback) {
-      if (tickerBar) tickerBar.remove();
       tickerIsFallback = isFallback;
       let list = items.slice(0, 10);
       while (list.length < 8) list = list.concat(items);
-      const bar = document.createElement("div");
-      bar.className = "ticker";
-      bar.setAttribute("aria-label", "News ticker");
       const track = document.createElement("div");
       track.className = "ticker-track";
       for (let n = 0; n < 2; n++) {
@@ -173,18 +175,16 @@
           track.append(a);
         });
       }
-      bar.append(track);
-      document.body.appendChild(bar);
-      tickerBar = bar;
+      news.replaceChildren(track);
     }
 
     function refreshTicker() {
-      if (tickerBar && tickerIsFallback) buildTicker(FALLBACK[lang], true);
+      if (tickerIsFallback) buildTicker(FALLBACK[lang], true);
     }
 
+    buildTicker(FALLBACK[lang], true);
     (window.digestReady || Promise.resolve([])).then(function (items) {
       if (items.length) buildTicker(items, false);
-      else buildTicker(FALLBACK[lang], true);
     });
 
     /* ---------- Шифрование текста сжатой стороны ---------- */
@@ -311,9 +311,9 @@
       });
     }
 
-    /* ---------- Звук и нижняя панель ---------- */
+    /* ---------- Звук ---------- */
     var sc = document.createElement("script");
-    sc.src = "sound.js?v=6";
+    sc.src = "sound.js?v=7";
     document.body.appendChild(sc);
   } catch (err) {
     banner(err && err.message ? err.message : err);
