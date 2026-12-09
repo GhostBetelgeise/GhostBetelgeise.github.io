@@ -23,25 +23,25 @@
 .lily2{display:flex;flex-direction:column;align-items:center}
 .lily2-stage{
   position:relative;container-type:inline-size;
-  width:min(100%,360px);aspect-ratio:360/340;
+  width:min(100%,400px);aspect-ratio:1/1;
   cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .lily2-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .petal{
   position:absolute;display:block;box-sizing:border-box;
-  padding:.35em .65em;
+  padding:.3em .55em;
   border:1px solid rgba(166,139,224,.45);border-radius:3px;
-  background:rgba(9,10,16,.74);color:#e9edf3;
+  background:rgba(9,10,16,.76);color:#e9edf3;
   text-align:center;text-decoration:none;
-  font:inherit;font-size:clamp(8px,2.9cqw,10.5px);line-height:1.35;white-space:nowrap;
+  font:inherit;font-size:clamp(8px,2.6cqw,10.6px);line-height:1.35;white-space:nowrap;
   cursor:pointer;
   opacity:0;visibility:hidden;
-  transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.85);
+  transform:translate(-50%,-50%) scale(.85);
   transition:opacity .35s,visibility 0s .35s,transform .35s,border-color .2s,background .2s;
 }
 .lily2.open .petal{
   opacity:1;visibility:visible;
-  transform:translate(-50%,-50%) rotate(var(--r,0deg));
+  transform:translate(-50%,-50%);
   transition:opacity .45s var(--d,0s),visibility 0s,transform .45s var(--d,0s),border-color .2s,background .2s;
 }
 .petal:hover,.petal:focus-visible{border-color:#c9b6ff;background:rgba(40,28,70,.92);outline:none}
@@ -49,7 +49,7 @@
 .pl-v{display:block;color:#fff}
 .lily2-hint{
   -webkit-appearance:none;appearance:none;
-  margin-top:6px;padding:4px 10px;border:0;background:none;
+  margin-top:4px;padding:4px 10px;border:0;background:none;
   font:600 10px var(--font-text);letter-spacing:.12em;text-transform:uppercase;
   color:#9a82d4;cursor:pointer;
 }
@@ -163,30 +163,31 @@
     else fallback();
   });
 
-  /* ---------- 5. Геометрия цветка ---------- */
+  /* ---------- 5. Геометрия цветка (вид сверху, без ножки) ---------- */
   var RAD = Math.PI / 180;
-  var W = 360, H = 340, CELL = 6;
+  var W = 400, H = 400, CELL = 7;
   var COLS = Math.floor(W / CELL), ROWS = Math.floor(H / CELL);
-  var CX = 180, CY = 205, STEPS = 24;
+  var CX = 200, CY = 215, STEPS = 24;
   var GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
 
-    // два задних лепестка для объёма и три подписанных
-  // t — на какой доле длины лепестка стоит подпись, dy — сдвиг вниз
+  // a — угол лепестка от вертикали, len — длина, wd — полуширина,
+  // br — яркость, key — какой контакт лежит на лепестке, t — доля длины для подписи.
+  // Боковые лепестки лежат почти горизонтально, поэтому подписи читаются без наклона.
   var PET = [
-    { a: -28, len: 104, wd: 24, br: 170 },
-    { a: 28, len: 104, wd: 24, br: 170 },
-    { a: -60, len: 128, wd: 30, br: 215, key: "tg", t: 0.66, dy: 14 },
-    { a: 60, len: 128, wd: 30, br: 215, key: "gh", t: 0.66, dy: 14 },
-    { a: 0, len: 134, wd: 34, br: 250, key: "mail", t: 0.62, dy: 0 }
+    { a: -150, len: 140, wd: 36, br: 150 },
+    { a: 150, len: 140, wd: 36, br: 150 },
+    { a: -55, len: 152, wd: 40, br: 190 },
+    { a: 55, len: 152, wd: 40, br: 190 },
+    { a: -100, len: 160, wd: 44, br: 215, key: "tg", t: 0.6 },
+    { a: 100, len: 160, wd: 44, br: 215, key: "gh", t: 0.6 },
+    { a: 0, len: 164, wd: 44, br: 250, key: "mail", t: 0.6 }
   ];
 
   function geo(p, b) {
     var f = 0.12 + 0.88 * b;
-    return { ang: p.a * f, len: p.len * (0.78 + 0.22 * b), wd: p.wd * (0.7 + 0.3 * b) };
+    return { ang: p.a * f, len: p.len * (0.7 + 0.3 * b), wd: p.wd * (0.6 + 0.4 * b) };
   }
-
-  var TILT = 6; // наклон подписей в градусах (0 — строго горизонтально)
 
   // плашки с контактами следуют за лепестками при раскрытии
   function place(b) {
@@ -194,12 +195,10 @@
       if (!p.key) return;
       var g = geo(p, b), th = g.ang * RAD;
       var x = CX + Math.sin(th) * g.len * p.t;
-      var y = CY - Math.cos(th) * g.len * p.t + p.dy * b;
-      var rot = p.a < 0 ? TILT * b : (p.a > 0 ? -TILT * b : 0);
+      var y = CY - Math.cos(th) * g.len * p.t;
       var el = plates[p.key];
       el.style.left = (x / W * 100).toFixed(2) + "%";
       el.style.top = (y / H * 100).toFixed(2) + "%";
-      el.style.setProperty("--r", rot.toFixed(1) + "deg");
     });
   }
   place(0);
@@ -214,20 +213,28 @@
     mask.height = H;
     var mctx = mask.getContext("2d", { willReadFrequently: true });
 
-    function shape(x, y, ang, len, wd, curl, b0, b1, gch) {
+    function shape(x, y, ang, len, wd, b0, b1) {
       mctx.save();
       mctx.translate(x, y);
       mctx.rotate(ang);
       var g = mctx.createLinearGradient(0, 0, 0, -len);
-      g.addColorStop(0, "rgb(255," + gch + "," + b0 + ")");
-      g.addColorStop(1, "rgb(255," + gch + "," + b1 + ")");
+      g.addColorStop(0, "rgb(255,0," + b0 + ")");
+      g.addColorStop(1, "rgb(255,0," + b1 + ")");
       mctx.fillStyle = g;
       mctx.beginPath();
       mctx.moveTo(0, 0);
-      mctx.bezierCurveTo(wd, -len * 0.25, wd * 0.9 + curl * 0.4, -len * 0.75, curl, -len);
-      mctx.bezierCurveTo(-wd * 0.9 + curl * 0.4, -len * 0.75, -wd, -len * 0.25, 0, 0);
+      mctx.bezierCurveTo(wd, -len * 0.25, wd * 0.9, -len * 0.75, 0, -len);
+      mctx.bezierCurveTo(-wd * 0.9, -len * 0.75, -wd, -len * 0.25, 0, 0);
       mctx.closePath();
       mctx.fill();
+      // жилка вдоль лепестка
+      mctx.strokeStyle = "rgb(255,0," + Math.min(255, b1 + 30) + ")";
+      mctx.lineWidth = 2;
+      mctx.lineCap = "round";
+      mctx.beginPath();
+      mctx.moveTo(0, -len * 0.12);
+      mctx.lineTo(0, -len * 0.82);
+      mctx.stroke();
       mctx.restore();
     }
 
@@ -236,34 +243,25 @@
       mctx.fillStyle = "#000";
       mctx.fillRect(0, 0, W, H);
 
-      mctx.strokeStyle = "rgb(255,255,70)";
-      mctx.lineWidth = 8;
-      mctx.lineCap = "round";
-      mctx.beginPath();
-      mctx.moveTo(CX, CY + 6);
-      mctx.quadraticCurveTo(CX + 22, 280, CX - 8, 336);
-      mctx.stroke();
-
-      shape(189, 270, -62 * RAD, 78, 11, -14, 40, 170, 255);
-      shape(184, 307, 58 * RAD, 70, 10, 12, 40, 150, 255);
-
       PET.forEach(function (p) {
         var g = geo(p, b);
-        var sg = p.a < 0 ? -1 : (p.a > 0 ? 1 : 0);
-        shape(CX, CY, g.ang * RAD, g.len, g.wd, sg * g.len * 0.2 * b, 45, p.br, 0);
+        shape(CX, CY, g.ang * RAD, g.len, g.wd, 45, p.br);
       });
 
-      if (b > 0.3) {
-        var s = (b - 0.3) / 0.7;
+      // сердцевина: тычинки и пестик
+      if (b > 0.35) {
+        var s = (b - 0.35) / 0.65;
         mctx.lineWidth = 2.4;
-        [-34, -20, -8, 8, 20, 34].forEach(function (d) {
-          var a = d * RAD * s, len = 28 + 20 * s;
+        for (var k = 0; k < 6; k++) {
+          var a = (k * 60 + 30) * RAD, len = 20 + 22 * s;
           var x = CX + Math.sin(a) * len, y = CY - Math.cos(a) * len;
           mctx.strokeStyle = "rgb(255,0,150)";
           mctx.beginPath(); mctx.moveTo(CX, CY); mctx.lineTo(x, y); mctx.stroke();
           mctx.fillStyle = "rgb(255,0,255)";
-          mctx.beginPath(); mctx.arc(x, y, 3, 0, Math.PI * 2); mctx.fill();
-        });
+          mctx.beginPath(); mctx.arc(x, y, 3.2, 0, Math.PI * 2); mctx.fill();
+        }
+        mctx.fillStyle = "rgb(255,0,230)";
+        mctx.beginPath(); mctx.arc(CX, CY, 6, 0, Math.PI * 2); mctx.fill();
       }
     }
 
@@ -271,17 +269,16 @@
       draw(b);
       var d = mctx.getImageData(0, 0, W, H).data;
       var n = COLS * ROWS;
-      var lum = new Float32Array(n), br = new Float32Array(n), stm = new Uint8Array(n);
+      var lum = new Float32Array(n), br = new Float32Array(n);
       for (var r = 0; r < ROWS; r++) {
         for (var c = 0; c < COLS; c++) {
           var x = Math.floor(c * CELL + CELL / 2), y = Math.floor(r * CELL + CELL / 2);
           var p = (y * W + x) * 4, i = r * COLS + c;
           lum[i] = d[p] / 255;
-          stm[i] = d[p + 1] > 128 ? 1 : 0;
           br[i] = d[p + 2] / 255;
         }
       }
-      return { lum: lum, br: br, st: stm };
+      return { lum: lum, br: br };
     }
 
     var cache = [];
@@ -321,10 +318,9 @@
           var x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
           var cf = M.br[i];
           var wave = (Math.sin(t * 0.002 - y * 0.05 + x * 0.02) + 1) / 2;
-          var hue, s, l;
-          if (M.st[i]) { hue = 252; s = 28 + 30 * cf; l = 14 + 22 * cf + wave * 5; }
-          else { hue = 282; s = 25 + 60 * cf; l = 14 + 32 * cf + wave * 7 + 5 * bloom * cf; }
-          ctx.fillStyle = hsl(hue, s, Math.min(l, 58));
+          var s = 25 + 60 * cf;
+          var l = 14 + 32 * cf + wave * 7 + 5 * bloom * cf;
+          ctx.fillStyle = hsl(282, s, Math.min(l, 58));
           ctx.fillText(GLYPHS.charAt(chs[i]), x, y);
         }
       }
