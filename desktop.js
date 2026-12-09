@@ -11,10 +11,10 @@
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const top = document.querySelector(".top");
 
-    // Строка терминала
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
+      term.style.display = "none";
       term.innerHTML = '<span class="term-prompt">$</span> <span class="term-text"></span><span class="term-cursor">▌</span>';
       top.append(term);
       const out = term.querySelector(".term-text");
@@ -42,7 +42,6 @@
       })();
     }
 
-    // Лента новостей
     const FALLBACK = [
       { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
       { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
@@ -63,6 +62,7 @@
       while (list.length < 8) list = list.concat(items);
       const bar = document.createElement("div");
       bar.className = "ticker";
+      bar.style.display = "none";
       bar.setAttribute("aria-label", "Лента новостей ИБ");
       const track = document.createElement("div");
       track.className = "ticker-track";
@@ -87,7 +87,6 @@
       })
       .catch(function () { buildTicker(FALLBACK); });
 
-    // Клавиши ← → Esc
     addEventListener("keydown", function (e) {
       if (!mq.matches) return;
       if (e.target && /input|textarea/i.test(e.target.tagName)) return;
@@ -102,7 +101,6 @@
       }
     });
 
-    // Лёгкий параллакс рук за курсором
     const hands = document.querySelector(".hands");
     if (hands && !reduced) {
       addEventListener("pointermove", function (e) {
