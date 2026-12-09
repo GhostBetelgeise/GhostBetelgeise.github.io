@@ -1,76 +1,167 @@
 (function () {
-  try {
-    var fl = document.createElement("link");
-    fl.rel = "stylesheet";
-       fl.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap";
-    document.head.appendChild(fl);
-  } catch (e) {}
-
   function banner(msg) {
     var d = document.createElement("div");
-    d.style.cssText = "position:fixed;left:0;right:0;bottom:110px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:calc(var(--dock-h) + 44px);z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
     d.textContent = "desktop.js: " + msg;
     document.body.appendChild(d);
   }
 
   try {
-    const I = window.I18N || { t: function (k) { return k; } };
     const mq = matchMedia("(min-width:900px)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
-    const ONLY_DESKTOP = false;
 
-    // Строка терминала
-    let li = 0, ci = 0, del = false, out = null;
-    function getLines() {
-      return [I.t("t1"), I.t("t2"), I.t("t3"), touch ? I.t("hTouch") : I.t("hDesk")];
+    /* ---------- Язык ---------- */
+    const TITLE = { ru: document.title, en: "Vladislav Ilin — SOC / Red & Blue" };
+    const DICT = {
+      "Владислав Ильин": "Vladislav Ilin",
+      "Аналитик SOC · Detection Engineering · Red & Blue": "SOC Analyst · Detection Engineering · Red & Blue",
+      "Атака": "Attack",
+      "Защита": "Defense",
+      "Смотрю на инфраструктуру глазами нарушителя.": "I look at infrastructure through the attacker's eyes.",
+      "Нахожу атаку в журналах и закрываю повторение.": "I find the attack in the logs and close the door on a repeat.",
+      "Навыки": "Skills",
+      "Проекты": "Projects",
+      "Пентест веб-приложений": "Web app pentesting",
+      "SOC-мониторинг": "SOC monitoring",
+      "Журналы Windows / Linux": "Windows / Linux logs",
+      "Плейбуки реагирования": "Response playbooks",
+      "Аудит корпоративной ЛВС": "Corporate LAN audit",
+      "— инвентаризация сегментов, анализ L2/L3, модель внутреннего нарушителя.": "— segment inventory, L2/L3 analysis, insider threat model.",
+      "[Заглушка]": "[Placeholder]",
+      "— OSINT-проект или CTF-райтап.": "— an OSINT project or a CTF write-up.",
+      "— ежедневный дайджест новостей ИБ на Python и LLM.": "— a daily infosec news digest built with Python and an LLM.",
+      "Открыть": "Open",
+      "— правила детектирования или лаборатория Wazuh.": "— detection rules or a Wazuh lab.",
+      "Сегодня в ИБ": "Today in infosec",
+      "Весь дайджест и архив": "Full digest and archive",
+      "Почта": "Email",
+      "red pill · нажми": "red pill · press",
+      "blue pill · нажми": "blue pill · press",
+      "red pill · выбрана": "red pill · selected",
+      "blue pill · выбрана": "blue pill · selected",
+      "вернуть": "restore",
+    };
+
+    let lang = "ru";
+    try { lang = localStorage.getItem("lang") || "ru"; } catch (e) {}
+    if (lang !== "ru" && lang !== "en") lang = "ru";
+
+    function tr(s) {
+      if (lang !== "en" || !s) return s;
+      const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      const t = DICT[m[2]];
+      return t ? m[1] + t + m[3] : s;
     }
+
+    const encNodes = new Set();
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.title = TITLE[lang];
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let n;
+      while ((n = w.nextNode())) {
+        const p = n.parentElement;
+        if (!p) continue;
+        if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName)) continue;
+        if (encNodes.has(n)) continue;
+        if (p.closest(".ticker,.dock,.term")) continue;
+        if (n.__src === undefined) {
+          if (!/\S/.test(n.nodeValue)) continue;
+          n.__src = n.nodeValue;
+        }
+        const t = tr(n.__src);
+        if (n.nodeValue !== t) n.nodeValue = t;
+      }
+    }
+
+    // подписи на руках задаются в hands.js: переводим новые узлы
+    const handsBox = document.querySelector(".hands");
+    if (handsBox) {
+      new MutationObserver(function (muts) {
+        if (lang !== "en") return;
+        muts.forEach(function (m) {
+          m.addedNodes.forEach(function (nd) {
+            if (nd.nodeType === 3 && nd.__src === undefined) {
+              nd.__src = nd.nodeValue;
+              const t = tr(nd.__src);
+              if (t !== nd.nodeValue) nd.nodeValue = t;
+            }
+          });
+        });
+      }).observe(handsBox, { childList: true, subtree: true });
+    }
+
+    /* ---------- Строка терминала ---------- */
+    const TERM = {
+      ru: [
+        "whoami → аналитик SOC",
+        "mode → red & blue",
+        "focus → detection engineering",
+        touch ? "hint → нажми на руку, чтобы выбрать" : "hint → ← / → выбрать, Esc — сброс",
+      ],
+      en: [
+        "whoami → SOC analyst",
+        "mode → red & blue",
+        "focus → detection engineering",
+        touch ? "hint → tap a hand to choose" : "hint → ← / → choose, Esc — reset",
+      ],
+    };
+    let termOut = null, li = 0, ci = 0, del = false;
+
+    function resetTerm() {
+      li = 0; ci = 0; del = false;
+      if (termOut) termOut.textContent = reduced ? TERM[lang][0] : "";
+    }
+
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
       term.innerHTML = '<span class="term-prompt">$</span> <span class="term-text"></span><span class="term-cursor">▌</span>';
       top.append(term);
-      out = term.querySelector(".term-text");
+      termOut = term.querySelector(".term-text");
       (function tick() {
-        const lines = getLines();
-        if (reduced) { out.textContent = lines[0]; return; }
-        const line = lines[li % lines.length];
+        if (reduced) { termOut.textContent = TERM[lang][0]; return; }
+        const line = TERM[lang][li];
         if (!del) {
           ci++;
-          out.textContent = line.slice(0, ci);
+          termOut.textContent = line.slice(0, ci);
           if (ci >= line.length) { del = true; setTimeout(tick, 2200); return; }
           setTimeout(tick, 45);
         } else {
           ci--;
-          out.textContent = line.slice(0, Math.max(ci, 0));
-          if (ci <= 0) { del = false; li = (li + 1) % lines.length; setTimeout(tick, 300); return; }
+          termOut.textContent = line.slice(0, Math.max(ci, 0));
+          if (ci <= 0) { del = false; li = (li + 1) % TERM[lang].length; setTimeout(tick, 300); return; }
           setTimeout(tick, 22);
         }
       })();
     }
 
-    // Лента новостей (в нижней панели)
-    const FALLBACK = [
-      { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
-      { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
-      { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
-    ];
+    /* ---------- Лента новостей ---------- */
+    const FALLBACK = {
+      ru: [
+        { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
+        { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
+        { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
+      ],
+      en: [
+        { title: "Cyber Digest — a daily infosec news digest", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
+        { title: "Red & Blue: attack and defense in one profile", link: "#" },
+        { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
+      ],
+    };
+    let tickerBar = null, tickerIsFallback = false;
 
-    function normalize(d) {
-      const arr = Array.isArray(d) ? d
-        : (d && (d.items || d.news || d.articles || d.entries || d.data)) || [];
-      return arr.map(function (i) {
-        return { title: i.title || i.headline || i.name, link: i.link || i.url || i.href || "#" };
-      }).filter(function (i) { return i.title; });
-    }
-
-    function buildTicker(items) {
+    function buildTicker(items, isFallback) {
+      if (tickerBar) tickerBar.remove();
+      tickerIsFallback = isFallback;
       let list = items.slice(0, 10);
       while (list.length < 8) list = list.concat(items);
       const bar = document.createElement("div");
       bar.className = "ticker";
-      bar.setAttribute("aria-label", I.t("tickerAria"));
+      bar.setAttribute("aria-label", "News ticker");
       const track = document.createElement("div");
       track.className = "ticker-track";
       for (let n = 0; n < 2; n++) {
@@ -83,18 +174,20 @@
         });
       }
       bar.append(track);
-      (window.getDock ? window.getDock() : document.body).appendChild(bar);
+      document.body.appendChild(bar);
+      tickerBar = bar;
     }
 
-    fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        const items = normalize(d);
-        buildTicker(items.length ? items : FALLBACK);
-      })
-      .catch(function () { buildTicker(FALLBACK); });
+    function refreshTicker() {
+      if (tickerBar && tickerIsFallback) buildTicker(FALLBACK[lang], true);
+    }
 
-    // Шифрование текста сжатой стороны
+    (window.digestReady || Promise.resolve([])).then(function (items) {
+      if (items.length) buildTicker(items, false);
+      else buildTicker(FALLBACK[lang], true);
+    });
+
+    /* ---------- Шифрование текста сжатой стороны ---------- */
     const CIPHER = "0123456789ABCDEF#$%&*+=<>/\\|{}[]░▒▓";
     const rc = function () { return CIPHER[Math.floor(Math.random() * CIPHER.length)]; };
 
@@ -107,22 +200,20 @@
       while ((n = w.nextNode())) {
         if (!/\S/.test(n.nodeValue)) continue;
         if (n.parentElement && n.parentElement.closest("h2")) continue;
-        const orig = n.nodeValue;
-        nodes.push({
-          node: n, orig: orig,
-          th: Array.from({ length: orig.length }, function () { return Math.random(); }),
-          cur: Array.from({ length: orig.length }, rc),
-        });
+        nodes.push({ node: n, orig: n.nodeValue, th: [], cur: [] });
+        encNodes.add(n);
       }
       return { root: root, nodes: nodes, prog: 0, target: 0, frozenFor: null };
     }
 
     function renderEnc(e, flicker) {
       e.nodes.forEach(function (o) {
+        const base = tr(o.orig);
         let s = "";
-        for (let i = 0; i < o.orig.length; i++) {
-          const ch = o.orig[i];
+        for (let i = 0; i < base.length; i++) {
+          const ch = base[i];
           if (/\s/.test(ch)) { s += ch; continue; }
+          if (o.th[i] === undefined) { o.th[i] = Math.random(); o.cur[i] = rc(); }
           if (o.th[i] < e.prog) {
             if (flicker && Math.random() < 0.12) o.cur[i] = rc();
             s += o.cur[i];
@@ -144,33 +235,12 @@
     new MutationObserver(syncEnc).observe(document.body, { attributes: true, attributeFilter: ["data-focus"] });
     syncEnc();
 
-    // смена языка: сначала возвращаем настоящий текст, потом пересобираем шифр
-    document.addEventListener("langbefore", function () {
-      ["red", "blue"].forEach(function (k) {
-        const e = encs[k];
-        if (e) { e.prog = 0; renderEnc(e, false); }
-      });
-    });
-    document.addEventListener("langchange", function () {
-      encs.red = makeEnc("red");
-      encs.blue = makeEnc("blue");
-      syncEnc();
-      ["red", "blue"].forEach(function (k) {
-        if (encs[k]) encs[k].prog = encs[k].target;
-      });
-      li = 0; ci = 0; del = false;
-      if (out) out.textContent = "";
-      const tk = document.querySelector(".ticker");
-      if (tk) tk.setAttribute("aria-label", I.t("tickerAria"));
-    });
-
     setInterval(function () {
       if (document.hidden) return;
-      const active = !ONLY_DESKTOP || mq.matches;
       ["red", "blue"].forEach(function (k) {
         const e = encs[k];
         if (!e) return;
-        const target = active ? e.target : 0;
+        const target = e.target;
         if (target > 0) e.root.classList.add("encrypted");
 
         if (reduced) e.prog = target;
@@ -188,6 +258,27 @@
       });
     }, 40);
 
+    /* ---------- Применение языка ---------- */
+    function refreshEnc() {
+      ["red", "blue"].forEach(function (k) { if (encs[k]) renderEnc(encs[k], false); });
+    }
+
+    window.getLang = function () { return lang; };
+    window.setLang = function (l) {
+      if ((l !== "ru" && l !== "en") || l === lang) return;
+      lang = l;
+      try { localStorage.setItem("lang", l); } catch (e) {}
+      applyLang();
+      refreshEnc();
+      resetTerm();
+      refreshTicker();
+      window.dispatchEvent(new CustomEvent("langchange", { detail: l }));
+    };
+
+    applyLang();
+    refreshEnc();
+
+    /* ---------- Клавиши ← → Esc (только ПК) ---------- */
     addEventListener("keydown", function (e) {
       if (!mq.matches) return;
       if (e.target && /input|textarea/i.test(e.target.tagName)) return;
@@ -202,6 +293,7 @@
       }
     });
 
+    /* ---------- Параллакс рук (один раз за кадр) ---------- */
     const hands = document.querySelector(".hands");
     if (hands && !reduced) {
       let tx = 0, ty = 0, pending = false;
@@ -219,9 +311,9 @@
       });
     }
 
-    // Звук
+    /* ---------- Звук и нижняя панель ---------- */
     var sc = document.createElement("script");
-    sc.src = "sound.js?v=5";
+    sc.src = "sound.js?v=6";
     document.body.appendChild(sc);
   } catch (err) {
     banner(err && err.message ? err.message : err);
