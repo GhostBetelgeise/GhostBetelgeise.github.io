@@ -13,28 +13,20 @@ body{margin:0;min-height:100vh;color:var(--text);font:15px/1.65 system-ui,sans-s
 .top p{margin:6px 0 0;color:var(--muted);font:clamp(11px,2vw,14px) ui-monospace,monospace;letter-spacing:.05em}
 
 .hands{display:flex;max-width:1100px;margin:0 auto}
-.hand{flex:1;display:flex;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hand-red{color:var(--red)}
-.hand-blue{color:var(--blue)}
-.hand svg{width:clamp(90px,20vw,140px);height:auto;overflow:visible;transition:transform .3s ease}
-.hand:hover svg{transform:translateY(-3px)}
-
-.cf{transform-box:view-box;transform-origin:0 0;
-  transform:translate(var(--x),var(--y,172px)) rotate(var(--c)) scale(.85,.42);
-  transition:transform .6s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i) * 70ms)}
-.open .cf{transform:translate(var(--x),var(--y,172px)) rotate(var(--a)) scale(1,1)}
-.pill{transform-box:view-box;transform-origin:0 0;opacity:0;
-  transform:translate(100px,206px) rotate(-35deg) scale(.4);
-  transition:transform .6s cubic-bezier(.2,.8,.2,1) .3s,opacity .4s .3s}
-.open .pill{opacity:1;transform:translate(100px,196px) rotate(-35deg) scale(1);
-  animation:float 3.2s ease-in-out 1s infinite}
-.pill-fill{filter:drop-shadow(0 0 5px currentColor)}
-@keyframes float{50%{translate:0 -5px}}
+.hand{flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;outline:none}
+.hand canvas{width:clamp(110px,24vw,180px);height:auto;display:block;transition:opacity .4s,transform .3s}
+.hand:hover canvas,.hand:focus-visible canvas{transform:translateY(-3px)}
+.hand-hint{margin-top:2px;font:11px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase}
+.hand-red .hand-hint{color:var(--red)}
+.hand-blue .hand-hint{color:var(--blue)}
 
 .split{display:flex;flex-direction:row;max-width:1100px;margin:0 auto;min-height:50vh}
 .split::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);
   background:linear-gradient(180deg,transparent,var(--purple),transparent);opacity:.7;z-index:-1}
-.side{flex:1;min-width:0;padding:20px 24px;overflow-wrap:anywhere}
+.side{flex:1;min-width:0;padding:20px 24px;overflow-wrap:anywhere;transition:opacity .4s}
+body[data-focus="red"] .side.blue,body[data-focus="blue"] .side.red{opacity:.3}
+body[data-focus="red"] .hand-blue canvas,body[data-focus="blue"] .hand-red canvas{opacity:.4}
 
 .pill-label{font:500 11px/1 ui-monospace,monospace;letter-spacing:.25em;text-transform:uppercase}
 .red .pill-label,.red h2{color:var(--red)}
@@ -68,9 +60,9 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:var(
   .tags li{font-size:11px}
   .projects{font-size:13px}
   .digest{padding:0 14px}
+  .hand-hint{font-size:10px;letter-spacing:.12em}
 }
 @media(prefers-reduced-motion:reduce){
   #rain{display:none}
-  .cf,.pill,.hand svg{transition:none}
-  .open .pill{animation:none}
+  .hand canvas,.side{transition:none}
 }
