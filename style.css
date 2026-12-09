@@ -1,4 +1,4 @@
-:root{--red:#b8434d;--purple:#6f5a9e;--blue:#4a7bb5;--text:#cfd6de;--muted:#7d8794;--line:#222831}
+:root{--red:#c2434f;--purple:#6f5a9e;--blue:#4f86c6;--text:#cfd6de;--muted:#7d8794;--line:#222831}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;color:var(--text);font:15px/1.65 system-ui,sans-serif;
@@ -6,16 +6,35 @@ body{margin:0;min-height:100vh;color:var(--text);font:15px/1.65 system-ui,sans-s
     linear-gradient(90deg,rgba(184,67,77,.10) 0%,rgba(111,90,158,.05) 50%,rgba(74,123,181,.10) 100%),
     #07090d}
 #rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.14;pointer-events:none}
-.top,.split,.digest,footer{position:relative;z-index:1}
+.top,.hands,.split,.digest,footer{position:relative;z-index:1}
 
-.top{text-align:center;padding:36px 16px 18px}
+.top{text-align:center;padding:32px 16px 8px}
 .top h1{margin:0;font-size:clamp(24px,4.5vw,40px);font-weight:600;letter-spacing:.06em;color:#e6eaef}
 .top p{margin:6px 0 0;color:var(--muted);font:clamp(11px,2vw,14px) ui-monospace,monospace;letter-spacing:.05em}
 
-.split{display:flex;flex-direction:row;max-width:1100px;margin:0 auto;min-height:55vh}
+.hands{display:flex;max-width:1100px;margin:0 auto}
+.hand{flex:1;display:flex;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hand-red{color:var(--red)}
+.hand-blue{color:var(--blue)}
+.hand svg{width:clamp(90px,20vw,140px);height:auto;overflow:visible;transition:transform .3s ease}
+.hand:hover svg{transform:translateY(-3px)}
+
+.cf{transform-box:view-box;transform-origin:0 0;
+  transform:translate(var(--x),var(--y,172px)) rotate(var(--c)) scale(.85,.42);
+  transition:transform .6s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i) * 70ms)}
+.open .cf{transform:translate(var(--x),var(--y,172px)) rotate(var(--a)) scale(1,1)}
+.pill{transform-box:view-box;transform-origin:0 0;opacity:0;
+  transform:translate(100px,206px) rotate(-35deg) scale(.4);
+  transition:transform .6s cubic-bezier(.2,.8,.2,1) .3s,opacity .4s .3s}
+.open .pill{opacity:1;transform:translate(100px,196px) rotate(-35deg) scale(1);
+  animation:float 3.2s ease-in-out 1s infinite}
+.pill-fill{filter:drop-shadow(0 0 5px currentColor)}
+@keyframes float{50%{translate:0 -5px}}
+
+.split{display:flex;flex-direction:row;max-width:1100px;margin:0 auto;min-height:50vh}
 .split::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);
   background:linear-gradient(180deg,transparent,var(--purple),transparent);opacity:.7;z-index:-1}
-.side{flex:1;min-width:0;padding:24px 24px;overflow-wrap:anywhere}
+.side{flex:1;min-width:0;padding:20px 24px;overflow-wrap:anywhere}
 
 .pill-label{font:500 11px/1 ui-monospace,monospace;letter-spacing:.25em;text-transform:uppercase}
 .red .pill-label,.red h2{color:var(--red)}
@@ -31,16 +50,11 @@ h3{margin:22px 0 8px;font:500 11px/1 ui-monospace,monospace;text-transform:upper
 
 .projects{list-style:none;padding:0;margin:0;font-size:14px;color:#aab3be}
 .projects li{margin:10px 0;padding-left:12px;border-left:1px solid var(--line)}
+.blue .projects li{border-left:0;border-right:1px solid var(--line);padding-left:0;padding-right:12px}
 .projects b{color:#dfe4ea;font-weight:600}
 a{color:inherit;text-decoration:underline;text-decoration-color:#4a525e;text-underline-offset:3px}
 a:hover{text-decoration-color:currentColor}
 .blue a{color:var(--blue)}
-
-.center{width:0;position:relative}
-.hand{position:absolute;top:50%;width:130px;height:180px;margin-top:-90px;display:grid;place-items:center;
-  border:1px dashed var(--line);border-radius:6px;background:#07090d;font:11px ui-monospace,monospace;color:var(--muted);text-align:center}
-.hand-left{right:6px}
-.hand-right{left:6px}
 
 .digest{max-width:860px;margin:44px auto 0;padding:0 20px}
 .digest h2{font-size:16px;color:var(--muted);text-transform:uppercase;letter-spacing:.2em}
@@ -48,12 +62,15 @@ a:hover{text-decoration-color:currentColor}
 footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:var(--muted);font:12px ui-monospace,monospace}
 
 @media(max-width:700px){
-  .center{display:none}
-  .side{padding:16px 12px}
+  .side{padding:14px 12px}
   h2{font-size:18px}
   .lead{font-size:13px}
   .tags li{font-size:11px}
   .projects{font-size:13px}
   .digest{padding:0 14px}
 }
-@media(prefers-reduced-motion:reduce){#rain{display:none}}
+@media(prefers-reduced-motion:reduce){
+  #rain{display:none}
+  .cf,.pill,.hand svg{transition:none}
+  .open .pill{animation:none}
+}
