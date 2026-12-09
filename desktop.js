@@ -1,10 +1,17 @@
 (function () {
+  function banner(msg) {
+    var d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.textContent = "desktop.js: " + msg;
+    document.body.appendChild(d);
+  }
+
   try {
-    const mq = matchMedia("(min-width:1000px)");
+    const mq = matchMedia("(min-width:900px)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = document.querySelector(".top");
 
     // Строка терминала
-    const top = document.querySelector(".top");
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
@@ -35,31 +42,50 @@
       })();
     }
 
-    // Лента новостей из дайджеста
+    // Лента новостей
+    const FALLBACK = [
+      { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
+      { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
+      { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
+    ];
+
+    function normalize(d) {
+      const arr = Array.isArray(d) ? d
+        : (d && (d.items || d.news || d.articles || d.entries || d.data)) || [];
+      return arr.map(function (i) {
+        return { title: i.title || i.headline || i.name, link: i.link || i.url || i.href || "#" };
+      }).filter(function (i) { return i.title; });
+    }
+
+    function buildTicker(items) {
+      if (!top) return;
+      let list = items.slice(0, 10);
+      while (list.length < 8) list = list.concat(items);
+      const bar = document.createElement("div");
+      bar.className = "ticker";
+      bar.setAttribute("aria-label", "Лента новостей ИБ");
+      const track = document.createElement("div");
+      track.className = "ticker-track";
+      for (let n = 0; n < 2; n++) {
+        list.forEach(function (i) {
+          const a = document.createElement("a");
+          a.href = i.link;
+          if (i.link !== "#") { a.target = "_blank"; a.rel = "noopener"; }
+          a.textContent = i.title;
+          track.append(a);
+        });
+      }
+      bar.append(track);
+      document.body.insertBefore(bar, top);
+    }
+
     fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        const items = (d.items || []).slice(0, 10);
-        if (!items.length || !top) return;
-        const bar = document.createElement("div");
-        bar.className = "ticker";
-        bar.setAttribute("aria-label", "Лента новостей ИБ");
-        const track = document.createElement("div");
-        track.className = "ticker-track";
-        for (let n = 0; n < 2; n++) {
-          items.forEach(function (i) {
-            const a = document.createElement("a");
-            a.href = i.link;
-            a.target = "_blank";
-            a.rel = "noopener";
-            a.textContent = i.title;
-            track.append(a);
-          });
-        }
-        bar.append(track);
-        document.body.insertBefore(bar, top);
+        const items = normalize(d);
+        buildTicker(items.length ? items : FALLBACK);
       })
-      .catch(function () {});
+      .catch(function () { buildTicker(FALLBACK); });
 
     // Клавиши ← → Esc
     addEventListener("keydown", function (e) {
@@ -87,5 +113,7 @@
         hands.style.setProperty("--py", (ny * 8).toFixed(1) + "px");
       });
     }
-  } catch (err) {}
+  } catch (err) {
+    banner(err && err.message ? err.message : err);
+  }
 })();
