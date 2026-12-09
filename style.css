@@ -283,3 +283,31 @@ h1,h2,h3{font-family:var(--font-display) !important;font-weight:400 !important}
 .lead,.projects,.tags li,#digest-list,.term,.top p{
   text-shadow:0 0 8px rgba(150,180,215,.16);
 }
+
+/* ---- Подписи пилюль пиксельным шрифтом ---- */
+.hand-hint{
+  font-family:var(--font-display) !important;
+  font-size:8px;letter-spacing:.04em;text-transform:uppercase;
+}
+@media (min-width:900px){.hand-hint{font-size:12px}}
+
+/* ---- Плавность ---- */
+body{transition:none}
+.hand,.side{transition:flex-grow .45s cubic-bezier(.4,0,.2,1),opacity .3s}
+.hand canvas{transition:opacity .3s,transform .3s,max-width .45s cubic-bezier(.4,0,.2,1)}
+@media (min-width:900px){
+  .hand{transition:flex-grow .45s cubic-bezier(.4,0,.2,1),opacity .3s,transform .25s ease-out}
+}
+.ticker-track{will-change:transform}
+.lead,.projects,.tags li,#digest-list,.term,.top p,.side h3{text-shadow:none}
+
+/* ---- Кнопка звука ---- */
+.snd-toggle{
+  position:fixed;top:8px;right:8px;z-index:6;
+  padding:6px 8px;border:1px solid var(--line);
+  background:rgba(7,9,13,.8);color:var(--muted);
+  font-family:var(--font-display) !important;font-size:8px;letter-spacing:.04em;
+  cursor:pointer;
+}
+.snd-toggle[data-mode="sfx"],.snd-toggle[data-mode="amb"]{color:#cfd6de;border-color:#4a525e}
+.snd-toggle:hover{color:#fff}
