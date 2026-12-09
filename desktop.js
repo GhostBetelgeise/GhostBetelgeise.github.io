@@ -12,13 +12,6 @@
     const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
 
-    /* ---------- Нижняя полоса: управление + новости ---------- */
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    bar.innerHTML = '<div class="bar-ctl" id="bar-ctl"></div><div class="bar-news" id="bar-news"></div>';
-    document.body.appendChild(bar);
-    const news = bar.querySelector(".bar-news");
-
     /* ---------- Язык ---------- */
     const TITLE = { ru: document.title, en: "Vladislav Ilin — SOC / Red & Blue" };
     const DICT = {
@@ -43,7 +36,6 @@
       "— правила детектирования или лаборатория Wazuh.": "— detection rules or a Wazuh lab.",
       "Сегодня в ИБ": "Today in infosec",
       "Весь дайджест и архив": "Full digest and archive",
-      "Почта": "Email",
       "red pill · нажми": "red pill · press",
       "blue pill · нажми": "blue pill · press",
       "red pill · выбрана": "red pill · selected",
@@ -62,6 +54,48 @@
       return t ? m[1] + t + m[3] : s;
     }
 
+    /* ---------- Верхняя полоса новостей (наполняет ticker.js) ---------- */
+    const newsbar = document.createElement("div");
+    newsbar.className = "newsbar";
+    newsbar.id = "bar-news";
+    const rain = document.getElementById("rain");
+    if (rain) rain.after(newsbar); else document.body.prepend(newsbar);
+
+    /* ---------- Нижняя панель: контакты + звук/язык (кнопки звука строит sound.js) ---------- */
+    const LINKS = [
+      { href: "https://t.me/Ilin_sec", short: "TG", long: { ru: "TELEGRAM", en: "TELEGRAM" }, ext: true },
+      { href: "mailto:ilin.sec@yandex.ru", short: "MAIL", long: { ru: "ПОЧТА", en: "EMAIL" }, ext: false },
+      { href: "https://github.com/GhostBetelgeise", short: "GH", long: { ru: "GITHUB", en: "GITHUB" }, ext: true },
+    ];
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const links = document.createElement("nav");
+    links.className = "bar-links";
+    links.setAttribute("aria-label", "Contacts");
+    LINKS.forEach(function (l) {
+      const a = document.createElement("a");
+      a.className = "bar-btn bar-link";
+      a.href = l.href;
+      if (l.ext) { a.target = "_blank"; a.rel = "noopener"; }
+      a.innerHTML = '<span class="bs">' + l.short + '</span><span class="bl"></span>';
+      l.el = a;
+      links.appendChild(a);
+    });
+    const ctl = document.createElement("div");
+    ctl.className = "bar-ctl";
+    ctl.id = "bar-ctl";
+    bar.appendChild(links);
+    bar.appendChild(ctl);
+    document.body.appendChild(bar);
+
+    function updateLinks() {
+      LINKS.forEach(function (l) {
+        const t = l.long[lang];
+        l.el.querySelector(".bl").textContent = t;
+        l.el.title = t;
+      });
+    }
+
     const encNodes = new Set();
 
     function applyLang() {
@@ -74,7 +108,7 @@
         if (!p) continue;
         if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName)) continue;
         if (encNodes.has(n)) continue;
-        if (p.closest(".bar,.term")) continue;
+        if (p.closest(".bar,.newsbar,.term")) continue;
         if (n.__src === undefined) {
           if (!/\S/.test(n.nodeValue)) continue;
           n.__src = n.nodeValue;
@@ -144,48 +178,6 @@
         }
       })();
     }
-
-    /* ---------- Бегущая строка ---------- */
-    const FALLBACK = {
-      ru: [
-        { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
-        { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
-        { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
-      ],
-      en: [
-        { title: "Cyber Digest — a daily infosec news digest", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
-        { title: "Red & Blue: attack and defense in one profile", link: "#" },
-        { title: "SOC · DFIR · Detection engineering · OSINT", link: "#" },
-      ],
-    };
-    let tickerIsFallback = true;
-
-    function buildTicker(items, isFallback) {
-      tickerIsFallback = isFallback;
-      let list = items.slice(0, 10);
-      while (list.length < 8) list = list.concat(items);
-      const track = document.createElement("div");
-      track.className = "ticker-track";
-      for (let n = 0; n < 2; n++) {
-        list.forEach(function (i) {
-          const a = document.createElement("a");
-          a.href = i.link;
-          if (i.link !== "#") { a.target = "_blank"; a.rel = "noopener"; }
-          a.textContent = i.title;
-          track.append(a);
-        });
-      }
-      news.replaceChildren(track);
-    }
-
-    function refreshTicker() {
-      if (tickerIsFallback) buildTicker(FALLBACK[lang], true);
-    }
-
-    buildTicker(FALLBACK[lang], true);
-    (window.digestReady || Promise.resolve([])).then(function (items) {
-      if (items.length) buildTicker(items, false);
-    });
 
     /* ---------- Шифрование текста сжатой стороны ---------- */
     const CIPHER = "0123456789ABCDEF#$%&*+=<>/\\|{}[]░▒▓";
@@ -271,10 +263,11 @@
       applyLang();
       refreshEnc();
       resetTerm();
-      refreshTicker();
+      updateLinks();
       window.dispatchEvent(new CustomEvent("langchange", { detail: l }));
     };
 
+    updateLinks();
     applyLang();
     refreshEnc();
 
@@ -310,11 +303,6 @@
         });
       });
     }
-
-    /* ---------- Звук ---------- */
-    var sc = document.createElement("script");
-    sc.src = "sound.js?v=7";
-    document.body.appendChild(sc);
   } catch (err) {
     banner(err && err.message ? err.message : err);
   }
