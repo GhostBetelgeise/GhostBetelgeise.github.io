@@ -131,3 +131,47 @@ h3{color:#a3adb9}
 @media (prefers-reduced-motion:reduce){
   .ticker-track,.term-cursor{animation:none}
 }
+
+/* ---- Сжатие: меньше пустоты, текст не пропадает, шифрование на ПК ---- */
+body[data-focus="red"] .hand-blue canvas,
+body[data-focus="blue"] .hand-red canvas{max-width:clamp(56px,17vw,96px);opacity:.5}
+
+@media (min-width:900px){
+  body[data-focus="red"] .hand-blue canvas,
+  body[data-focus="blue"] .hand-red canvas{max-width:150px}
+}
+
+/* Телефон: сжатые 25% остаются читаемыми */
+@media (max-width:700px){
+  body[data-focus="red"] .side.blue > .lead,
+  body[data-focus="blue"] .side.red > .lead,
+  body[data-focus="red"] .side.blue > h3,
+  body[data-focus="blue"] .side.red > h3,
+  body[data-focus="red"] .side.blue > .projects,
+  body[data-focus="blue"] .side.red > .projects{display:block !important}
+
+  body[data-focus="red"] .side.blue > .tags,
+  body[data-focus="blue"] .side.red > .tags{display:flex !important}
+
+  body[data-focus="red"] .side.blue :is(.lead,.projects),
+  body[data-focus="blue"] .side.red :is(.lead,.projects){font-size:9px;line-height:1.4}
+
+  body[data-focus="red"] .side.blue .tags li,
+  body[data-focus="blue"] .side.red .tags li{font-size:8px;padding:1px 4px}
+
+  body[data-focus="red"] .side.blue h3,
+  body[data-focus="blue"] .side.red h3{font-size:8px;margin:14px 0 6px;letter-spacing:.1em}
+
+  body[data-focus="red"] .side.blue .projects li,
+  body[data-focus="blue"] .side.red .projects li{margin:6px 0}
+}
+
+/* ПК: шифрованный текст сжатой стороны */
+.side.encrypted{font-family:ui-monospace,monospace}
+.side.red.encrypted{color:#8c4650}
+.side.blue.encrypted{color:#46678f}
+.side.encrypted .lead,
+.side.encrypted li,
+.side.encrypted b,
+.side.encrypted h3,
+.side.encrypted a{color:inherit}
