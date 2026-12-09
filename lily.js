@@ -6,7 +6,15 @@
   var getLang = function () { return window.getLang ? window.getLang() : "ru"; };
   var MAIL = "ilin.sec@yandex.ru";
 
-  /* ---------- 1. Убираем прежнюю лилию со списком под ней ---------- */
+  // геометрия цветка (вид сверху, без ножки)
+  var RAD = Math.PI / 180;
+  var W = 400, H = 400, CELL = 7;
+  var COLS = Math.floor(W / CELL), ROWS = Math.floor(H / CELL);
+  var CX = 200, CY = 210, STEPS = 24;
+  var GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+
+  /* ---------- 1. Убираем прежнюю лилию ---------- */
   ["lily", "contact-list"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -21,46 +29,50 @@
   /* ---------- 2. Стили модуля ---------- */
   var css = `
 .lily2{display:flex;flex-direction:column;align-items:center}
+.lily2-row{
+  position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;
+  gap:8px;min-height:46px;margin:2px 0 6px;
+}
+.chip{
+  display:block;box-sizing:border-box;padding:.4em .7em;
+  border:1px solid rgba(166,139,224,.45);border-radius:3px;
+  background:rgba(9,10,16,.82);color:#e9edf3;
+  text-align:center;text-decoration:none;
+  font:inherit;font-size:clamp(8.5px,2.5vw,10.5px);line-height:1.35;white-space:nowrap;
+  cursor:pointer;
+  opacity:0;visibility:hidden;
+  transform:translate(var(--dx,0px),var(--dy,0px)) scale(.2);
+  transition:transform .5s ease-in,opacity .35s,visibility 0s .5s,border-color .2s,background .2s;
+}
+.lily2.open .chip{
+  opacity:1;visibility:visible;transform:none;
+  transition:transform .75s cubic-bezier(.2,.8,.2,1) var(--d,0s),opacity .4s var(--d,0s),visibility 0s,border-color .2s,background .2s;
+}
+.chip:hover,.chip:focus-visible{border-color:#c9b6ff;background:rgba(40,28,70,.92);outline:none}
+.pl-k{display:block;font-size:.88em;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#b79cf0}
+.pl-v{display:block;color:#fff}
 .lily2-stage{
-  position:relative;container-type:inline-size;
-  width:min(100%,400px);aspect-ratio:1/1;
+  position:relative;width:min(100%,320px);aspect-ratio:1/1;
   cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .lily2-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.petal{
-  position:absolute;display:block;box-sizing:border-box;
-  padding:.3em .55em;
-  border:1px solid rgba(166,139,224,.45);border-radius:3px;
-  background:rgba(9,10,16,.76);color:#e9edf3;
-  text-align:center;text-decoration:none;
-  font:inherit;font-size:clamp(8px,2.6cqw,10.6px);line-height:1.35;white-space:nowrap;
-  cursor:pointer;
-  opacity:0;visibility:hidden;
-  transform:translate(-50%,-50%) scale(.85);
-  transition:opacity .35s,visibility 0s .35s,transform .35s,border-color .2s,background .2s;
-}
-.lily2.open .petal{
-  opacity:1;visibility:visible;
-  transform:translate(-50%,-50%);
-  transition:opacity .45s var(--d,0s),visibility 0s,transform .45s var(--d,0s),border-color .2s,background .2s;
-}
-.petal:hover,.petal:focus-visible{border-color:#c9b6ff;background:rgba(40,28,70,.92);outline:none}
-.pl-k{display:block;font-size:.88em;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#b79cf0}
-.pl-v{display:block;color:#fff}
 .lily2-hint{
   -webkit-appearance:none;appearance:none;
-  margin-top:4px;padding:4px 10px;border:0;background:none;
+  margin-top:2px;padding:4px 10px;border:0;background:none;
   font:600 10px var(--font-text);letter-spacing:.12em;text-transform:uppercase;
   color:#9a82d4;cursor:pointer;
 }
 .lily2-hint:hover{color:#c9b6ff}
+@media (prefers-reduced-motion:reduce){
+  .chip,.lily2.open .chip{transition:none;transform:none}
+}
 `;
   var st = document.createElement("style");
   st.id = "lily2-css";
   st.textContent = css;
   document.head.appendChild(st);
 
-  /* ---------- 3. Разметка ---------- */
+  /* ---------- 3. Разметка: ряд плашек, под ним цветок ---------- */
   var T = {
     ru: { open: "раскрыть цветок", close: "свернуть", copied: "✓ скопировано", mail: "ПОЧТА", copyT: "Скопировать адрес", bar: "КОНТАКТЫ", barT: "Показать контакты" },
     en: { open: "open the flower", close: "close", copied: "✓ copied", mail: "EMAIL", copyT: "Copy the address", bar: "CONTACT", barT: "Show contact details" }
@@ -69,66 +81,89 @@
   var wrap = document.createElement("div");
   wrap.className = "lily2";
   wrap.id = "lily2";
+  var row = document.createElement("div");
+  row.className = "lily2-row";
+
+  var chips = {};
+  var chipList = [];
+  [
+    { key: "tg", href: "https://t.me/Ilin_sec", name: "TELEGRAM", v: "@Ilin_sec", delay: ".45s" },
+    { key: "mail", href: "", name: "", v: MAIL, delay: ".6s" },
+    { key: "gh", href: "https://github.com/GhostBetelgeise", name: "GITHUB", v: "GhostBetelgeise", delay: ".75s" }
+  ].forEach(function (c) {
+    var el = document.createElement(c.href ? "a" : "button");
+    el.className = "chip";
+    el.style.setProperty("--d", c.delay);
+    if (c.href) { el.href = c.href; el.target = "_blank"; el.rel = "noopener"; }
+    else { el.type = "button"; }
+    el.innerHTML = '<span class="pl-k"></span><span class="pl-v"></span>';
+    el.querySelector(".pl-k").textContent = c.name;
+    el.querySelector(".pl-v").textContent = c.v;
+    chips[c.key] = el;
+    chipList.push(el);
+    row.appendChild(el);
+  });
+
   var stage = document.createElement("div");
   stage.className = "lily2-stage";
   var cv = document.createElement("canvas");
   stage.appendChild(cv);
 
-  var plates = {};
-  [
-    { key: "tg", href: "https://t.me/Ilin_sec", name: "TELEGRAM", v: "@Ilin_sec", delay: ".25s" },
-    { key: "mail", href: "", name: "", v: "ilin.sec@<br>yandex.ru", delay: ".4s" },
-    { key: "gh", href: "https://github.com/GhostBetelgeise", name: "GITHUB", v: "GhostBetelgeise", delay: ".55s" }
-  ].forEach(function (c) {
-    var el = document.createElement(c.href ? "a" : "button");
-    el.className = "petal";
-    el.style.setProperty("--d", c.delay);
-    if (c.href) { el.href = c.href; el.target = "_blank"; el.rel = "noopener"; }
-    else { el.type = "button"; }
-    el.innerHTML = '<span class="pl-k"></span><span class="pl-v">' + c.v + "</span>";
-    el.querySelector(".pl-k").textContent = c.name;
-    plates[c.key] = el;
-    stage.appendChild(el);
-  });
-
   var hint = document.createElement("button");
   hint.type = "button";
   hint.className = "lily2-hint";
+
+  wrap.appendChild(row);
   wrap.appendChild(stage);
   wrap.appendChild(hint);
   root.appendChild(wrap);
 
-  /* ---------- 4. Состояние и тексты ---------- */
+  /* ---------- 4. Состояние, тексты, вылет плашек из цветка ---------- */
   var open = false, hover = false, copied = false, copyTimer = null;
+
+  // на сколько сдвинуть каждую плашку, чтобы в закрытом виде она лежала в центре цветка
+  function calcOffsets() {
+    var sr = stage.getBoundingClientRect();
+    var rr = row.getBoundingClientRect();
+    var fx = sr.left + sr.width * CX / W;
+    var fy = sr.top + sr.height * CY / H;
+    chipList.forEach(function (el) {
+      var cx = rr.left + el.offsetLeft + el.offsetWidth / 2;
+      var cy = rr.top + el.offsetTop + el.offsetHeight / 2;
+      el.style.setProperty("--dx", (fx - cx).toFixed(1) + "px");
+      el.style.setProperty("--dy", (fy - cy).toFixed(1) + "px");
+    });
+  }
 
   function paint() {
     var t = T[getLang()];
     hint.textContent = open ? t.close : t.open;
     hint.setAttribute("aria-expanded", open ? "true" : "false");
-    plates.mail.querySelector(".pl-k").textContent = copied ? t.copied : t.mail;
-    plates.mail.title = t.copyT;
-    plates.mail.setAttribute("aria-label", t.copyT + ": " + MAIL);
+    chips.mail.querySelector(".pl-k").textContent = copied ? t.copied : t.mail;
+    chips.mail.title = t.copyT;
+    chips.mail.setAttribute("aria-label", t.copyT + ": " + MAIL);
     if (barBtn) {
       barBtn.querySelector(".bar-contact-t").textContent = t.bar;
       barBtn.title = t.barT;
     }
   }
   paint();
-  window.addEventListener("langchange", paint);
+  calcOffsets();
+  window.addEventListener("langchange", function () { paint(); calcOffsets(); });
+  window.addEventListener("resize", calcOffsets);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(calcOffsets);
 
   function setOpen(v) {
     if (v === open) return;
     open = v;
+    calcOffsets();
     wrap.classList.toggle("open", open);
     paint();
     window.dispatchEvent(new CustomEvent("handstage", { detail: { stage: open ? "bloom" : "fold", side: "purple" } }));
   }
 
   hint.addEventListener("click", function () { setOpen(!open); });
-  stage.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest(".petal")) return;
-    setOpen(!open);
-  });
+  stage.addEventListener("click", function () { setOpen(!open); });
   stage.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
   stage.addEventListener("pointerleave", function () { hover = false; });
 
@@ -139,8 +174,8 @@
     });
   }
 
-  // копирование почты по нажатию на лепесток
-  plates.mail.addEventListener("click", function () {
+  // копирование почты по нажатию на плашку
+  chips.mail.addEventListener("click", function () {
     function done() {
       copied = true;
       paint();
@@ -163,45 +198,20 @@
     else fallback();
   });
 
-  /* ---------- 5. Геометрия цветка (вид сверху, без ножки) ---------- */
-  var RAD = Math.PI / 180;
-  var W = 400, H = 400, CELL = 7;
-  var COLS = Math.floor(W / CELL), ROWS = Math.floor(H / CELL);
-  var CX = 200, CY = 215, STEPS = 24;
-  var GLYPHS = "01アイウエオカキクケコサシスセソ<>/{}#$%=+*";
-  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
-
-  // a — угол лепестка от вертикали, len — длина, wd — полуширина,
-  // br — яркость, key — какой контакт лежит на лепестке, t — доля длины для подписи.
-  // Боковые лепестки лежат почти горизонтально, поэтому подписи читаются без наклона.
+  /* ---------- 5. Лепестки цветка: шесть, внутренние и внешние ---------- */
   var PET = [
-    { a: -150, len: 140, wd: 36, br: 150 },
-    { a: 150, len: 140, wd: 36, br: 150 },
-    { a: -55, len: 152, wd: 40, br: 190 },
-    { a: 55, len: 152, wd: 40, br: 190 },
-    { a: -100, len: 160, wd: 44, br: 215, key: "tg", t: 0.6 },
-    { a: 100, len: 160, wd: 44, br: 215, key: "gh", t: 0.6 },
-    { a: 0, len: 164, wd: 44, br: 250, key: "mail", t: 0.6 }
+    { a: -60, len: 148, wd: 46, br: 190 },
+    { a: 60, len: 148, wd: 46, br: 190 },
+    { a: 180, len: 148, wd: 46, br: 190 },
+    { a: -120, len: 160, wd: 42, br: 230 },
+    { a: 120, len: 160, wd: 42, br: 230 },
+    { a: 0, len: 164, wd: 42, br: 250 }
   ];
 
   function geo(p, b) {
     var f = 0.12 + 0.88 * b;
     return { ang: p.a * f, len: p.len * (0.7 + 0.3 * b), wd: p.wd * (0.6 + 0.4 * b) };
   }
-
-  // плашки с контактами следуют за лепестками при раскрытии
-  function place(b) {
-    PET.forEach(function (p) {
-      if (!p.key) return;
-      var g = geo(p, b), th = g.ang * RAD;
-      var x = CX + Math.sin(th) * g.len * p.t;
-      var y = CY - Math.cos(th) * g.len * p.t;
-      var el = plates[p.key];
-      el.style.left = (x / W * 100).toFixed(2) + "%";
-      el.style.top = (y / H * 100).toFixed(2) + "%";
-    });
-  }
-  place(0);
 
   /* ---------- 6. Рисование из кодовых знаков ---------- */
   try {
@@ -227,7 +237,6 @@
       mctx.bezierCurveTo(-wd * 0.9, -len * 0.75, -wd, -len * 0.25, 0, 0);
       mctx.closePath();
       mctx.fill();
-      // жилка вдоль лепестка
       mctx.strokeStyle = "rgb(255,0," + Math.min(255, b1 + 30) + ")";
       mctx.lineWidth = 2;
       mctx.lineCap = "round";
@@ -336,7 +345,7 @@
         done = true;
         io.disconnect();
         setTimeout(function () { setOpen(true); }, 500);
-      }, { threshold: 0.6 });
+      }, { threshold: 0.5 });
       io.observe(stage);
     }
 
@@ -350,7 +359,6 @@
       var prev = bloom;
       if (reduced) bloom = target;
       else bloom += clamp(target - bloom, -1.3 * dt, 0.9 * dt);
-      if (bloom !== prev) place(bloom);
       if (!visible) return;
       var gap = bloom !== prev ? 33 : (reduced ? 250 : 110);
       if (now - lastDraw >= gap) { render(now); lastDraw = now; }
@@ -359,6 +367,5 @@
   } catch (err) {
     // без рисунка плашки с контактами всё равно работают
     wrap.classList.add("open");
-    place(1);
   }
 })();
