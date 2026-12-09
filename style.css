@@ -97,3 +97,10 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:var(
 .hand canvas{max-width:clamp(150px,46vw,300px)}
 body[data-focus="red"] .hand-red canvas,
 body[data-focus="blue"] .hand-blue canvas{max-width:clamp(200px,62vw,360px)}
+
+/* Руки компактнее и спокойнее */
+.hand canvas{max-width:clamp(90px,28vw,150px);opacity:.88}
+.hand:hover canvas,.hand:focus-visible canvas{opacity:1}
+body[data-focus="red"] .hand-red canvas,
+body[data-focus="blue"] .hand-blue canvas{max-width:clamp(120px,36vw,200px);opacity:1}
+.hands{margin-bottom:-8px}
