@@ -991,3 +991,23 @@
     root.classList.add("open");
   }
 })();
+
+
+
+/* ---------- Подключение lily.js (контакты на лепестках) ---------- */
+(function () {
+  function load() {
+    if (document.querySelector('script[src^="lily.js"]')) return;
+    var s = document.createElement("script");
+    s.src = "lily.js?v=1";
+    s.onerror = function () {
+      var n = document.createElement("div");
+      n.style.cssText = "position:fixed;left:8px;right:8px;bottom:calc(var(--bar-h) + 8px);z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px";
+      n.textContent = "lily.js: файл не найден в корне репозитория";
+      document.body.appendChild(n);
+    };
+    document.body.appendChild(s);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load);
+  else load();
+})();
