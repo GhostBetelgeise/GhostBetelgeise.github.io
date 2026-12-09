@@ -1,4 +1,12 @@
 (function () {
+  // Подключение пиксельного шрифта
+  try {
+    var fl = document.createElement("link");
+    fl.rel = "stylesheet";
+    fl.href = "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap";
+    document.head.appendChild(fl);
+  } catch (e) {}
+
   function banner(msg) {
     var d = document.createElement("div");
     d.style.cssText = "position:fixed;left:0;right:0;bottom:40px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
@@ -109,17 +117,18 @@
           cur: Array.from({ length: orig.length }, rc),
         });
       }
-      return { root: root, nodes: nodes, prog: 0, target: 0, wasOn: false };
+      return { root: root, nodes: nodes, prog: 0, target: 0, frozenFor: null };
     }
 
-    function renderEnc(e) {
+    // flicker=true: символы меняются во время перехода; false: фиксированная строка
+    function renderEnc(e, flicker) {
       e.nodes.forEach(function (o) {
         let s = "";
         for (let i = 0; i < o.orig.length; i++) {
           const ch = o.orig[i];
           if (/\s/.test(ch)) { s += ch; continue; }
           if (o.th[i] < e.prog) {
-            if (Math.random() < 0.12) o.cur[i] = rc();
+            if (flicker && Math.random() < 0.12) o.cur[i] = rc();
             s += o.cur[i];
           } else {
             s += ch;
@@ -146,11 +155,20 @@
         if (!e) return;
         const target = active ? e.target : 0;
         if (target > 0) e.root.classList.add("encrypted");
+
         if (e.prog < target) e.prog = Math.min(target, e.prog + 0.06);
         else if (e.prog > target) e.prog = Math.max(target, e.prog - 0.06);
-        if (e.prog > 0 || e.wasOn) renderEnc(e);
-        e.wasOn = e.prog > 0;
-        if (e.prog === 0 && target === 0) e.root.classList.remove("encrypted");
+
+        if (e.prog !== target) {
+          // идёт переход: символы мерцают
+          renderEnc(e, true);
+          e.frozenFor = null;
+        } else if (e.frozenFor !== target) {
+          // переход закончен: фиксируем итоговый вид
+          renderEnc(e, false);
+          e.frozenFor = target;
+          if (target === 0) e.root.classList.remove("encrypted");
+        }
       });
     }, 40);
 
