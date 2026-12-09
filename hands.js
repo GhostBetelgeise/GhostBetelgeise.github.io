@@ -29,6 +29,7 @@
 
     const PILL = { x0: 88, x1: 88, y0: 276, y1: 97, half: 8, r: 5.5, tilt: 12 };
     const TABLE = { x: 88, y: 292, rx: 38, ry: 3.5 };
+    const MASK_STEPS = 40;
 
     const mask = document.createElement("canvas");
     mask.width = HW;
@@ -128,6 +129,16 @@
       return { lum: lum, fing: fing, seg: segv };
     }
 
+    // кэш цветов
+    const colCache = new Map();
+    function hsl(hue, s, l) {
+      const ss = Math.round(s), ll = Math.round(l);
+      const key = (hue * 1000 + ss) * 1000 + ll;
+      let v = colCache.get(key);
+      if (!v) { v = "hsl(" + hue + "," + ss + "%," + ll + "%)"; colCache.set(key, v); }
+      return v;
+    }
+
     const HANDS = [];
     let focus = null;
 
@@ -151,13 +162,33 @@
         el: el, side: side, cv: cv, ctx: cv.getContext("2d"), hintEl: hint,
         hue: side === "red" ? 355 : 215,
         mirror: side === "red",
-        rise: 0, curl: 0, lastCurl: -1, m: null, pullPx: null,
+        rise: 0, curl: 0, mcache: [], pullPx: null,
         hover: false, sel: false, dim: false,
+        visible: true, lastDraw: 0,
         noise: Float32Array.from({ length: n }, function () { return Math.random(); }),
         ch: Uint8Array.from({ length: n }, function () { return Math.floor(Math.random() * GLYPHS.length); }),
       };
       HANDS.push(h);
       return h;
+    }
+
+    function getMask(h, ec) {
+      const idx = Math.round(ec * MASK_STEPS);
+      return h.mcache[idx] || (h.mcache[idx] = sampleMask(h.mirror, idx / MASK_STEPS));
+    }
+
+    // заранее строим формы руки по одной, пока страница простаивает
+    function warm() {
+      for (let a = 0; a < HANDS.length; a++) {
+        const h = HANDS[a];
+        for (let i = 0; i <= MASK_STEPS; i++) {
+          if (!h.mcache[i]) {
+            h.mcache[i] = sampleMask(h.mirror, i / MASK_STEPS);
+            setTimeout(warm, 30);
+            return;
+          }
+        }
+      }
     }
 
     function applyTargets() {
@@ -175,10 +206,11 @@
       applyTargets();
     }
 
-    function stepHand(h) {
-      const sR = reducedMotion ? 1 : 0.1;
-      const sC = reducedMotion ? 1 : 0.07;
+    function stepHand(h, dt) {
+      const sR = reducedMotion ? 1 : 1.67 * dt;
+      const sC = reducedMotion ? 1 : 1.17 * dt;
       const hoverOn = h.hover && !focus;
+      const r0 = h.rise, c0 = h.curl;
 
       let riseT = h.sel ? 1 : (hoverOn ? 0.4 : 0);
       let curlT;
@@ -193,23 +225,22 @@
       if (h.sel && h.rise < 0.98) curlT = 0;
       if (hoverOn && h.rise < 0.38) curlT = 0;
       h.curl += clamp(curlT - h.curl, -sC, sC);
+
+      return h.rise !== r0 || h.curl !== c0;
     }
 
     function renderHand(h, t) {
-      stepHand(h);
       const er = smooth(h.rise);
       const ec = smooth(h.curl);
-      if (h.curl !== h.lastCurl) { h.m = sampleMask(h.mirror, ec); h.lastCurl = h.curl; }
+      const M = getMask(h, ec);
 
       // подтягиваем текст вверх, пока рука сжата
       const pull = clamp((h.curl - 0.3) / 0.7, 0, 1);
       const pullPx = -pull * 0.5 * h.cv.clientHeight;
-      if (h.pullPx !== pullPx) {
+      if (h.pullPx === null || Math.abs(h.pullPx - pullPx) >= 0.5) {
         h.cv.style.marginBottom = pullPx.toFixed(1) + "px";
         h.pullPx = pullPx;
       }
-
-      const M = h.m;
 
       const c = h.ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -228,6 +259,7 @@
       const visible = 1 - 0.4 * ec;
       const tilt = PILL.tilt * RAD;
       const cos = Math.cos(tilt), sin = Math.sin(tilt);
+      const pillHot = hsl(h.hue, 90, 62), pillCold = hsl(h.hue, 45, 34), haloCol = hsl(h.hue, 85, 60);
 
       for (let r = 0; r < ROWS; r++) {
         for (let col = 0; col < COLS; col++) {
@@ -246,7 +278,7 @@
             if (Math.random() < 0.08) h.ch[i] = Math.floor(Math.random() * GLYPHS.length);
             const flick = ec > 0.5 ? 0.6 + 0.4 * Math.sin(t * 0.008 + i) : 1;
             c.globalAlpha = pillAlpha * flick;
-            c.fillStyle = lx > 0 ? "hsl(" + h.hue + ",90%,62%)" : "hsl(" + h.hue + ",45%,34%)";
+            c.fillStyle = lx > 0 ? pillHot : pillCold;
             c.fillText(lx > 0 && ec < 0.5 ? "▓" : GLYPHS[h.ch[i]], x, y);
             c.globalAlpha = 1;
             continue;
@@ -270,7 +302,7 @@
             let s = 10 + 75 * cf;
             let l = 15 + 38 * cf + wave * (8 + 10 * cf) + 6 * ec * cf;
             if (Math.random() < 0.012) { s = 70; l = 78; }
-            c.fillStyle = "hsl(" + h.hue + "," + s + "%," + l + "%)";
+            c.fillStyle = hsl(h.hue, s, l);
             c.fillText(GLYPHS[h.ch[i]], x, y);
             continue;
           }
@@ -278,7 +310,7 @@
           if (ec > 0.3 && dist <= pR + 6 && h.noise[i] < 0.35) {
             const flick = 0.5 + 0.5 * Math.sin(t * 0.006 + i * 1.7);
             c.globalAlpha = 0.28 * ec * flick;
-            c.fillStyle = "hsl(" + h.hue + ",85%,60%)";
+            c.fillStyle = haloCol;
             c.fillText(GLYPHS[h.ch[i]], x, y);
             c.globalAlpha = 1;
             continue;
@@ -286,7 +318,7 @@
 
           const tx = (x - TABLE.x) / TABLE.rx, ty = (y - TABLE.y) / TABLE.ry;
           if (tx * tx + ty * ty <= 1 && h.noise[i] < 0.7 && er < 0.5) {
-            c.fillStyle = "hsl(" + h.hue + ",30%," + (16 + 8 * (1 - Math.abs(tx))) + "%)";
+            c.fillStyle = hsl(h.hue, 30, 16 + 8 * (1 - Math.abs(tx)));
             c.fillText(h.noise[i] < 0.35 ? "·" : "-", x, y);
           }
         }
@@ -294,6 +326,16 @@
     }
 
     handsBox.removeAttribute("aria-hidden");
+
+    const io = "IntersectionObserver" in window
+      ? new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            for (let i = 0; i < HANDS.length; i++) {
+              if (HANDS[i].el === en.target) HANDS[i].visible = en.isIntersecting;
+            }
+          });
+        })
+      : null;
 
     document.querySelectorAll(".hand").forEach(function (el) {
       const h = makeHand(el);
@@ -306,16 +348,29 @@
         if (ev.pointerType === "mouse") h.hover = true;
       });
       el.addEventListener("pointerleave", function () { h.hover = false; });
+      if (io) io.observe(el);
     });
     applyTargets();
+    setTimeout(warm, 400);
 
-    setInterval(function () {
-      if (document.hidden) return;
-      try {
-        const t = performance.now();
-        HANDS.forEach(function (h) { renderHand(h, t); });
-      } catch (err) { fail(err); }
-    }, reducedMotion ? 250 : 60);
+    let last = performance.now();
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (document.hidden) { last = now; return; }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      for (let i = 0; i < HANDS.length; i++) {
+        const h = HANDS[i];
+        const moved = stepHand(h, dt);
+        if (!h.visible) continue;
+        const gap = moved ? 33 : (reducedMotion ? 250 : 80);
+        if (now - h.lastDraw >= gap) {
+          try { renderHand(h, now); } catch (err) { fail(err); }
+          h.lastDraw = now;
+        }
+      }
+    }
+    requestAnimationFrame(frame);
   } catch (err) {
     fail(err);
   }
