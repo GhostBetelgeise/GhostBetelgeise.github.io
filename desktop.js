@@ -1,7 +1,7 @@
 (function () {
   function banner(msg) {
     var d = document.createElement("div");
-    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:40px;z-index:99;background:#400;color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap";
     d.textContent = "desktop.js: " + msg;
     document.body.appendChild(d);
   }
@@ -9,23 +9,25 @@
   try {
     const mq = matchMedia("(min-width:900px)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const touch = matchMedia("(hover: none)").matches;
     const top = document.querySelector(".top");
 
+    // Строка терминала (везде)
     if (top) {
       const term = document.createElement("div");
       term.className = "term";
-      term.style.display = "none";
       term.innerHTML = '<span class="term-prompt">$</span> <span class="term-text"></span><span class="term-cursor">▌</span>';
       top.append(term);
       const out = term.querySelector(".term-text");
       const lines = [
-        "whoami → аналитик SOC · detection engineering",
-        "mode → red & blue: вижу и атаку, и защиту",
-        "hint → ← / → выбрать таблетку, Esc — сбросить",
+        "whoami → аналитик SOC",
+        "mode → red & blue",
+        "focus → detection engineering",
+        touch ? "hint → нажми на руку, чтобы выбрать"
+              : "hint → ← / → выбрать, Esc — сброс",
       ];
       let li = 0, ci = 0, del = false;
       (function tick() {
-        if (!mq.matches) { setTimeout(tick, 1000); return; }
         if (reduced) { out.textContent = lines[0]; return; }
         const line = lines[li];
         if (!del) {
@@ -42,6 +44,7 @@
       })();
     }
 
+    // Лента новостей (внизу, везде)
     const FALLBACK = [
       { title: "Cyber Digest — ежедневный дайджест новостей ИБ", link: "https://ghostbetelgeise.github.io/cyber-digest/" },
       { title: "Red & Blue: атака и защита в одном профиле", link: "#" },
@@ -57,12 +60,10 @@
     }
 
     function buildTicker(items) {
-      if (!top) return;
       let list = items.slice(0, 10);
       while (list.length < 8) list = list.concat(items);
       const bar = document.createElement("div");
       bar.className = "ticker";
-      bar.style.display = "none";
       bar.setAttribute("aria-label", "Лента новостей ИБ");
       const track = document.createElement("div");
       track.className = "ticker-track";
@@ -76,7 +77,7 @@
         });
       }
       bar.append(track);
-      document.body.insertBefore(bar, top);
+      document.body.appendChild(bar);
     }
 
     fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
@@ -87,6 +88,7 @@
       })
       .catch(function () { buildTicker(FALLBACK); });
 
+    // Клавиши ← → Esc (только ПК)
     addEventListener("keydown", function (e) {
       if (!mq.matches) return;
       if (e.target && /input|textarea/i.test(e.target.tagName)) return;
@@ -101,6 +103,7 @@
       }
     });
 
+    // Лёгкий параллакс рук за курсором (только ПК)
     const hands = document.querySelector(".hands");
     if (hands && !reduced) {
       addEventListener("pointermove", function (e) {
