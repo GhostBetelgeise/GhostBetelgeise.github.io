@@ -87,33 +87,36 @@
   white-space: nowrap;
 }
 
-/* Внизу только звук и язык; общей полосы больше нет */
+/* Внизу без общей полосы: звук слева, язык справа */
 body > .bar {
   position: fixed;
-  inset: auto max(12px, env(safe-area-inset-right, 0px))
-    max(12px, env(safe-area-inset-bottom, 0px)) auto;
-  width: max-content;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: auto;
   height: auto;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
   overflow: visible;
+  pointer-events: none;
 }
 
 body > .bar > .bar-contact {
   display: none;
 }
 
+/* обёртка исчезает, и две кнопки разъезжаются по краям */
 body > .bar > .bar-ctl {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  display: contents;
 }
 
 body > .bar > .bar-ctl > .bar-btn {
+  pointer-events: auto;
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid #49405d;
@@ -126,8 +129,11 @@ body > .bar > .bar-ctl > .bar-btn:focus-visible {
   outline-offset: 2px;
 }
 
+/* панель настроек открывается над кнопкой звука, слева */
 body > .bar > .snd-panel {
-  right: 0;
+  pointer-events: auto;
+  left: 0;
+  right: auto;
   bottom: calc(100% + 8px);
   width: min(300px, calc(100vw - 24px));
   box-sizing: border-box;
