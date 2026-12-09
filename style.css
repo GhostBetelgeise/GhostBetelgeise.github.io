@@ -1,10 +1,16 @@
+@property --split{syntax:"<percentage>";inherits:true;initial-value:50%}
+
 :root{--red:#c2434f;--purple:#6f5a9e;--blue:#4f86c6;--text:#cfd6de;--muted:#7d8794;--line:#222831}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;color:var(--text);font:15px/1.65 system-ui,sans-serif;
+  --split:50%;
+  transition:--split .6s cubic-bezier(.4,0,.2,1);
   background:
-    linear-gradient(90deg,rgba(184,67,77,.10) 0%,rgba(111,90,158,.05) 50%,rgba(74,123,181,.10) 100%),
+    linear-gradient(90deg,rgba(184,67,77,.12) 0%,rgba(111,90,158,.05) var(--split),rgba(74,123,181,.12) 100%),
     #07090d}
+body[data-focus="red"]{--split:75%}
+body[data-focus="blue"]{--split:25%}
 #rain{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.14;pointer-events:none}
 .top,.hands,.split,.digest,footer{position:relative;z-index:1}
 
@@ -12,21 +18,28 @@ body{margin:0;min-height:100vh;color:var(--text);font:15px/1.65 system-ui,sans-s
 .top h1{margin:0;font-size:clamp(24px,4.5vw,40px);font-weight:600;letter-spacing:.06em;color:#e6eaef}
 .top p{margin:6px 0 0;color:var(--muted);font:clamp(11px,2vw,14px) ui-monospace,monospace;letter-spacing:.05em}
 
-.hands{display:flex;max-width:1100px;margin:0 auto}
-.hand{flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer;
+.hands,.split{display:flex;max-width:1100px;margin:0 auto}
+
+.hand,.side{flex:1 1 0;min-width:0;transition:flex-grow .6s cubic-bezier(.4,0,.2,1),opacity .4s}
+body[data-focus="red"] .hand-red,body[data-focus="red"] .side.red,
+body[data-focus="blue"] .hand-blue,body[data-focus="blue"] .side.blue{flex-grow:3}
+
+.hand{display:flex;flex-direction:column;align-items:center;cursor:pointer;
   -webkit-tap-highlight-color:transparent;outline:none}
-.hand canvas{width:clamp(110px,24vw,180px);height:auto;display:block;transition:opacity .4s,transform .3s}
-.hand:hover canvas,.hand:focus-visible canvas{transform:translateY(-3px)}
-.hand-hint{margin-top:2px;font:11px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase}
+.hand canvas{width:100%;max-width:clamp(110px,24vw,180px);height:auto;display:block;
+  transition:opacity .4s,transform .3s,max-width .6s cubic-bezier(.4,0,.2,1)}
+body[data-focus="red"] .hand-red canvas,body[data-focus="blue"] .hand-blue canvas{max-width:clamp(150px,40vw,240px)}
+body[data-focus="red"] .hand-blue canvas,body[data-focus="blue"] .hand-red canvas{opacity:.5}
+.hand:hover canvas,.hand:focus-visible canvas{transform:translateY(-2px)}
+.hand-hint{margin-top:2px;padding:0 2px;text-align:center;font:11px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase}
 .hand-red .hand-hint{color:var(--red)}
 .hand-blue .hand-hint{color:var(--blue)}
 
-.split{display:flex;flex-direction:row;max-width:1100px;margin:0 auto;min-height:50vh}
-.split::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);
-  background:linear-gradient(180deg,transparent,var(--purple),transparent);opacity:.7;z-index:-1}
-.side{flex:1;min-width:0;padding:20px 24px;overflow-wrap:anywhere;transition:opacity .4s}
-body[data-focus="red"] .side.blue,body[data-focus="blue"] .side.red{opacity:.3}
-body[data-focus="red"] .hand-blue canvas,body[data-focus="blue"] .hand-red canvas{opacity:.4}
+.split{min-height:50vh}
+.side{position:relative;padding:20px 24px;overflow:hidden;overflow-wrap:anywhere}
+.side.blue::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;
+  background:linear-gradient(180deg,transparent,var(--purple),transparent);opacity:.7}
+body[data-focus="red"] .side.blue,body[data-focus="blue"] .side.red{opacity:.6}
 
 .pill-label{font:500 11px/1 ui-monospace,monospace;letter-spacing:.25em;text-transform:uppercase}
 .red .pill-label,.red h2{color:var(--red)}
@@ -61,8 +74,12 @@ footer{display:flex;justify-content:center;gap:24px;padding:40px 20px;color:var(
   .projects{font-size:13px}
   .digest{padding:0 14px}
   .hand-hint{font-size:10px;letter-spacing:.12em}
+  body[data-focus="red"] .side.blue > :not(.pill-label):not(h2),
+  body[data-focus="blue"] .side.red > :not(.pill-label):not(h2){display:none}
+  body[data-focus="red"] .side.blue h2,body[data-focus="blue"] .side.red h2{font-size:15px}
+  body[data-focus="red"] .side.blue .pill-label,body[data-focus="blue"] .side.red .pill-label{font-size:10px;letter-spacing:.1em}
 }
 @media(prefers-reduced-motion:reduce){
   #rain{display:none}
-  .hand canvas,.side{transition:none}
+  body,.hand,.side,.hand canvas{transition:none}
 }
