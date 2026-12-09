@@ -12,14 +12,14 @@ function resize() {
   drops = Array(cols).fill(0).map(() => Math.random() * canvas.height / size);
   colors = Array(cols).fill(0).map((_, i) => {
     const t = i / Math.max(cols - 1, 1);
-    return `hsl(${355 - t * 140}, 100%, 60%)`;
+    return `hsl(${355 - t * 140}, 45%, 45%)`;
   });
 }
 resize();
 addEventListener("resize", resize);
 
 function draw() {
-  ctx.fillStyle = "rgba(20,8,36,.14)";
+  ctx.fillStyle = "rgba(7,9,13,.12)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = size + "px monospace";
   drops.forEach((y, i) => {
@@ -28,7 +28,7 @@ function draw() {
     drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
   });
 }
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(draw, 55);
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(draw, 70);
 
 fetch("https://ghostbetelgeise.github.io/cyber-digest/data/latest.json")
   .then(r => r.json())
