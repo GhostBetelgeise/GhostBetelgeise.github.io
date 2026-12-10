@@ -64,9 +64,10 @@ body > .bar > .nt-box {
   animation: nt-run var(--dur, 120s) linear infinite;
   will-change: transform;
 }
-.nt-box:hover .nt-track,
-.nt-box:focus-within .nt-track,
-.nt-track.is-paused { animation-play-state: paused; }
+/* пауза только при наведении мыши; после нажатия на ссылку строка едет дальше */
+@media (hover: hover) and (pointer: fine) {
+  .nt-box:hover .nt-track:not(.nt-go) { animation-play-state: paused; }
+}
 @keyframes nt-run { to { transform: translateX(calc(var(--shift, 50%) * -1)); } }
 
 .nt-group { display: inline-flex; flex: none; }
@@ -77,8 +78,11 @@ body > .bar > .nt-box {
   margin-right: 34px;
   color: inherit;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
 }
-a.nt-item:hover, a.nt-item:focus-visible { color: #fff; outline: none; }
+a.nt-item:hover { color: #fff; }
+a.nt-item:focus { outline: none; }
+a.nt-item:focus-visible { outline: 1px solid rgba(207, 214, 222, .7); outline-offset: 2px; }
 .nt-dot { width: 6px; height: 6px; flex: none; background: #6f5a9e; }
 .nt-red .nt-dot { background: #e4636f; }
 .nt-blue .nt-dot { background: #74a9ee; }
@@ -165,21 +169,20 @@ a.nt-item:hover, a.nt-item:focus-visible { color: #fff; outline: none; }
       track.style.setProperty("--shift", w + "px");
       track.style.setProperty("--dur", (w / SPEED).toFixed(1) + "s");
     }
-
-    // касание пальцем ставит строку на паузу
-    var hold = null;
-    view.addEventListener("pointerdown", function (e) {
-      if (e.pointerType === "mouse") return;
-      clearTimeout(hold);
-      track.classList.add("is-paused");
-    });
-    function release() {
-      clearTimeout(hold);
-      hold = setTimeout(function () { track.classList.remove("is-paused"); }, 1500);
-    }
-    view.addEventListener("pointerup", release);
-    view.addEventListener("pointercancel", release);
   }
+
+  // нажатие на ссылку: строка не останавливается, даже если курсор остался над ней
+  view.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest("a");
+    if (!link) return;
+    var track = view.querySelector(".nt-track");
+    if (track) track.classList.add("nt-go");
+    link.blur();
+  });
+  box.addEventListener("pointerleave", function () {
+    var track = view.querySelector(".nt-track");
+    if (track) track.classList.remove("nt-go");
+  });
 
   /* ---------- Данные дайджеста ---------- */
   function tagsOf(i) {
