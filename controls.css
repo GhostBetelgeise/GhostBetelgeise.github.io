@@ -232,3 +232,34 @@ html body > .bar > .snd-panel {
 @media (prefers-reduced-motion: reduce) {
   #contact .tc-cursor { animation: none; }
 }
+
+
+/* ==========================================================
+   Без белой подсветки при нажатии на кнопки внизу
+   ========================================================== */
+html body > .bar button,
+html body > .bar a,
+html body > .bar .nt-box {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+          user-select: none;
+  touch-action: manipulation;
+}
+
+/* кольцо фокуса только при управлении с клавиатуры, не после нажатия */
+html body > .bar button:focus:not(:focus-visible),
+html body > .bar a:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* на сенсорных экранах состояние «наведено» не должно залипать после касания */
+@media (hover: none) {
+  html body > .bar > .bar-ctl > .bar-btn:hover {
+    background: none;
+    color: rgba(207, 214, 222, .85);
+  }
+  html body > .bar > .bar-ctl > .snd-btn[data-on="0"]:hover {
+    color: rgba(207, 214, 222, .45);
+  }
+}
