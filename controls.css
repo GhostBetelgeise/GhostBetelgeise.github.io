@@ -87,15 +87,33 @@
   white-space: nowrap;
 }
 
-/* Внизу без общей полосы: звук слева, язык справа */
-body > .bar {
+/* ==========================================================
+   Нижняя стеклянная лента: звук слева, новости посередине, язык справа
+   ========================================================== */
+:root {
+  --glass-bg: linear-gradient(135deg,
+    rgba(255, 255, 255, .18) 0%,
+    rgba(255, 255, 255, .06) 45%,
+    rgba(255, 255, 255, .11) 100%);
+  --glass-line: rgba(255, 255, 255, .24);
+  --glass-h: 40px;
+}
+
+/* чтобы лента не закрывала конец страницы */
+html body {
+  padding-bottom: calc(var(--glass-h) + 16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* сама полоса: на всю ширину, прижата к низу, без отступов */
+html body > .bar {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: space-between;
+  gap: 0;
   width: auto;
   height: auto;
   padding: 0;
@@ -106,37 +124,98 @@ body > .bar {
   pointer-events: none;
 }
 
-body > .bar > .bar-contact {
-  display: none;
-}
+html body > .bar > .bar-contact { display: none; }
 
-/* обёртка исчезает, и две кнопки разъезжаются по краям */
-body > .bar > .bar-ctl {
-  display: contents;
-}
+/* обёртка исчезает, и кнопки становятся соседями строки новостей */
+html body > .bar > .bar-ctl { display: contents; }
 
-body > .bar > .bar-ctl > .bar-btn {
+/* общий вид трёх стеклянных блоков */
+html body > .bar > .bar-ctl > .bar-btn,
+html body > .bar > .nt-box {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  height: calc(var(--glass-h) + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  margin: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border: 0;
+  border-top: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8) brightness(1.08);
+          backdrop-filter: blur(16px) saturate(1.8) brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 0 -10px 18px rgba(255, 255, 255, .04);
+  color: #eef1f7;
   pointer-events: auto;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid #49405d;
-  border-radius: 6px;
-  background: #101019;
 }
 
-body > .bar > .bar-ctl > .bar-btn:focus-visible {
-  outline: 1px solid #b79cf0;
-  outline-offset: 2px;
+/* блик жидкого стекла в верхнем левом углу */
+html body > .bar > .bar-ctl > .bar-btn::before,
+html body > .bar > .nt-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 160% at 12% 0%, rgba(255, 255, 255, .26), transparent 48%);
 }
 
-/* панель настроек открывается над кнопкой звука, слева */
-body > .bar > .snd-panel {
+html body > .bar > .bar-ctl > .bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 16px;
+  padding-right: 16px;
+  transition: background .2s;
+}
+
+html body > .bar > .bar-ctl > .bar-btn:hover {
+  background: linear-gradient(135deg,
+    rgba(255, 255, 255, .26),
+    rgba(255, 255, 255, .10));
+}
+
+html body > .bar > .bar-ctl > .bar-btn:focus-visible {
+  outline: 1px solid #c9b6ff;
+  outline-offset: -3px;
+}
+
+/* тонкие стеклянные разделители между блоками */
+html body > .bar > .bar-ctl > .snd-btn { border-right: 1px solid rgba(255, 255, 255, .14); }
+html body > .bar > .bar-ctl > .bar-lang { border-left: 1px solid rgba(255, 255, 255, .14); }
+
+/* строка новостей посередине */
+html body > .bar > .nt-box {
+  margin: 0;
+  color: rgba(255, 255, 255, .82);
+}
+
+/* панель настроек звука: тоже стеклянная, открывается над кнопкой слева */
+html body > .bar > .snd-panel {
   pointer-events: auto;
-  left: 0;
+  left: 8px;
   right: auto;
   bottom: calc(100% + 8px);
-  width: min(300px, calc(100vw - 24px));
+  width: min(300px, calc(100vw - 16px));
   box-sizing: border-box;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(48, 38, 82, .55), rgba(16, 16, 28, .50));
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+          backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    0 14px 40px rgba(0, 0, 0, .4);
+}
+
+/* если браузер не умеет размытие фона, делаем плотнее */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html body > .bar > .bar-ctl > .bar-btn,
+  html body > .bar > .nt-box { background: rgba(22, 22, 36, .88); }
+  html body > .bar > .snd-panel { background: rgba(20, 18, 34, .94); }
 }
 
 @media (prefers-reduced-motion: reduce) {
