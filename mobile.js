@@ -1,15 +1,16 @@
 (function () {
   "use strict";
 
-  // Свайп на телефоне, выбор стороны при наведении мыши на руку и убранная строка терминала.
+  // Свайп и касание на телефоне, выбор стороны при наведении мыши на руку и убранная строка терминала.
   // Настройки (меняй здесь):
   var HOVER_SELECT = true;   // false: на компьютере сторона выбирается только кликом
+  var TAP_SELECT = true;     // false: на телефоне сторона выбирается только свайпом или нажатием на руку
   var HOVER_MS = 450;        // сколько мс держать курсор на руке, чтобы сторона выбралась
   var SWIPE_MIN = 48;        // минимальный сдвиг пальца по горизонтали, px
   var SWIPE_RATIO = 1.6;     // горизонтальное движение должно преобладать над вертикальным, иначе это прокрутка
   var SWIPE_MAX_MS = 700;    // дольше этого жест не считается свайпом
 
-  // С этих элементов свайп не начинается: ссылки, кнопки, нижняя панель с лентой, звук, лилия, контакты.
+  // С этих элементов свайп и касание не работают: ссылки, кнопки, нижняя панель с лентой, звук, лилия, контакты.
   var IGNORE = "a,button,input,textarea,select,.bar,.snd-panel,.lily,.contact-list";
 
   // Положения: красная слева, ничего не выбрано по центру, синяя справа.
@@ -52,6 +53,21 @@
   }, { passive: true });
 
   addEventListener("touchcancel", function () { tracking = false; }, { passive: true });
+
+  // Касание колонки на телефоне: перейти на эту сторону. Повторное касание той же стороны ничего не делает.
+  if (TAP_SELECT && matchMedia("(hover: none)").matches) {
+    document.querySelectorAll(".side").forEach(function (col) {
+      col.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest(IGNORE)) return;
+        var sel = window.getSelection && window.getSelection();
+        if (sel && String(sel).length) return;
+        var side = col.classList.contains("red") ? "red" : "blue";
+        if (current() === side) return;
+        var el = handEl(side);
+        if (el) el.click();
+      });
+    });
+  }
 
   // Наведение мыши на руку: после небольшой задержки выбирается эта сторона. Снять выбор можно кликом или Esc.
   if (HOVER_SELECT && matchMedia("(hover: hover) and (pointer: fine)").matches) {
