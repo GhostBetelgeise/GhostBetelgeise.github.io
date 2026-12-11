@@ -1,0 +1,24 @@
+/* Строка терминала убрана (страховка, если mobile.js не успел сработать) */
+.top .term{display:none}
+
+/* Браузер не должен воспринимать горизонтальный свайп как «назад» или оттяжку */
+body{overscroll-behavior-x:none}
+
+/* Руки: подготавливаем слой заранее, чтобы не было рывка в начале анимации */
+.hand canvas{will-change:opacity,transform}
+
+/* На телефоне шрифты и отступы отодвинутой колонки меняются плавно, а не скачком */
+@media (max-width:700px){
+  .side h2,
+  .side .lead,
+  .side .tags li,
+  .side .projects,
+  .side .projects li,
+  .side h3{
+    transition:font-size .7s var(--ease),margin .7s var(--ease),padding .7s var(--ease),color .6s;
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .side h2,.side .lead,.side .tags li,.side .projects,.side .projects li,.side h3{transition:none}
+}
