@@ -1,2 +1,2 @@
-# GhostBetelgeise.github.io
-Портфолио, это мой сайт
+# GhostBetelgeise
+Это мой сайт, он пока развивается!
